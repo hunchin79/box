@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Back Flashcard Layer -->
+    <path
+        android:fillColor="#93C5FD"
+        android:fillAlpha="0.55"
+        android:pathData="M32,25 H62 Q68,25 68,31 V65 Q68,71 62,71 H32 Q26,71 26,65 V31 Q26,25 32,25 Z" />
+
+    <!-- Middle Flashcard Layer -->
+    <path
+        android:fillColor="#E0E7FF"
+        android:fillAlpha="0.88"
+        android:pathData="M37,30 H67 Q73,30 73,36 V70 Q73,76 67,76 H37 Q31,76 31,70 V36 Q31,30 37,30 Z" />
+
+    <!-- Front Flashcard -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M42,35 H72 Q78,35 78,41 V75 Q78,81 72,81 H42 Q36,81 36,75 V41 Q36,35 42,35 Z" />
+
+    <!-- Card Prompt Accent & Text Lines -->
+    <path
+        android:fillColor="#4F46E5"
+        android:pathData="M45,44 H59 Q61,44 61,46 Q61,48 59,48 H45 Q43,48 43,46 Q43,44 45,44 Z" />
+    <path
+        android:fillColor="#94A3B8"
+        android:pathData="M44.75,54 H69.25 Q71,54 71,55.75 Q71,57.5 69.25,57.5 H44.75 Q43,57.5 43,55.75 Q43,54 44.75,54 Z" />
+    <path
+        android:fillColor="#CBD5E1"
+        android:pathData="M44.75,61.5 H64.25 Q66,61.5 66,63.25 Q66,65 64.25,65 H44.75 Q43,65 43,63.25 Q43,61.5 44.75,61.5 Z" />
+
+    <!-- Mastery Checkmark Badge -->
+    <path
+        android:fillColor="#10B981"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2"
+        android:pathData="M62.5,74 A11.5,11.5 0 1,0 85.5,74 A11.5,11.5 0 1,0 62.5,74 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M69,74.2 L72.6,77.8 L79.5,70.5" />
+</vector>
