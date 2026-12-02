@@ -1,0 +1,3567 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>나만의 라이트너 암기장 (공인중개사 1·2차 맞춤형)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans KR -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans KR', 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #1e293b;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Hide scrollbar for horizontal tab bar */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Independent vertical scroll area inside flashcards */
+    .card-scroll-area {
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+      touch-action: pan-y;
+    }
+    .card-scroll-area::-webkit-scrollbar {
+      width: 5px;
+    }
+    .card-scroll-area::-webkit-scrollbar-track {
+      background: rgba(226, 232, 240, 0.5);
+      border-radius: 999px;
+    }
+    .card-scroll-area::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.75);
+      border-radius: 999px;
+    }
+
+    /* 3D Flashcard Flip */
+    .perspective-1000 {
+      perspective: 1200px;
+    }
+    .transform-style-3d {
+      transform-style: preserve-3d;
+      transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .backface-hidden {
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    .rotate-y-180 {
+      transform: rotateY(180deg);
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.22s ease-out forwards;
+    }
+
+    @keyframes cardSwapIn {
+      from { opacity: 0; transform: translateY(8px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-card-swap {
+      animation: cardSwapIn 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-800">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-[92%] max-w-md pointer-events-none"></div>
+
+  <!-- Custom Modal Container (Replaces alert/confirm) -->
+  <div id="custom-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 animate-fade-in">
+      <h3 id="modal-title" class="text-lg font-bold text-slate-900 mb-2">알림</h3>
+      <p id="modal-message" class="text-sm text-slate-600 mb-4 whitespace-pre-line"></p>
+      <div id="modal-input-wrapper" class="hidden mb-4">
+        <input id="modal-input" type="text" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="입력하세요" />
+      </div>
+      <div class="flex justify-end gap-2">
+        <button id="modal-cancel-btn" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition">취소</button>
+        <button id="modal-confirm-btn" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 transition">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 0: GEMINI API KEY SETTINGS MODAL                    -->
+  <!-- ========================================================= -->
+  <div id="settings-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 animate-fade-in">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2">
+          <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+            <i data-lucide="key-round" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-extrabold text-slate-900">Gemini API 키 설정</h3>
+            <p class="text-[11px] text-slate-500">사진 OCR·OX 분해·AI 해설 자동 생성에 사용됩니다</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeSettingsModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div id="settings-key-status-box" class="mb-4 p-3 rounded-xl border text-xs font-semibold flex items-center justify-between gap-2"></div>
+
+      <div class="space-y-3">
+        <div>
+          <label for="gemini-api-key-input" class="block text-xs font-bold text-slate-700 mb-1.5">Gemini API Key</label>
+          <div class="relative">
+            <input id="gemini-api-key-input" type="password" autocomplete="off" placeholder="AIza... 로 시작하는 API 키를 입력하세요" class="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono" />
+            <button type="button" onclick="toggleApiKeyVisibility()" title="키 보기/숨기기" class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700">
+              <i id="api-key-eye-icon" data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
+            * 입력한 키는 외부 서버에 전송되지 않고 <strong>현재 브라우저(localStorage)</strong>에만 저장됩니다.<br/>
+            * 키가 없다면 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-indigo-600 underline font-semibold">Google AI Studio</a>에서 무료 API 키를 발급받을 수 있습니다.
+          </p>
+        </div>
+      </div>
+
+      <div class="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between gap-2">
+        <button type="button" onclick="clearGeminiApiKey()" class="px-3.5 py-2.5 rounded-xl text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200/80 transition">
+          키 초기화
+        </button>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="closeSettingsModal()" class="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">닫기</button>
+          <button type="button" onclick="saveGeminiApiKey()" class="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-sm transition">저장하기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 1: LIVE REAR CAMERA VIEWFINDER                      -->
+  <!-- ========================================================= -->
+  <div id="camera-modal" class="fixed inset-0 z-50 hidden flex-col bg-black text-white">
+    <div class="flex items-center justify-between px-4 py-3 bg-black/80 border-b border-white/10">
+      <div class="flex items-center gap-2">
+        <i data-lucide="camera" class="w-5 h-5 text-indigo-400"></i>
+        <span class="text-sm font-bold">문제집 직접 촬영</span>
+      </div>
+      <button type="button" onclick="closeLiveCamera()" class="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <div class="relative flex-1 flex items-center justify-center overflow-hidden bg-black">
+      <video id="camera-video" autoplay playsinline muted class="w-full h-full object-contain"></video>
+      <div class="pointer-events-none absolute inset-6 sm:inset-12 border-2 border-dashed border-white/40 rounded-2xl flex items-end justify-center pb-3">
+        <span class="px-3 py-1 rounded-full bg-black/65 text-[11px] text-white/95">촬영 후 자동 자르기·회전 화면이 열립니다</span>
+      </div>
+    </div>
+
+    <div class="px-6 py-5 bg-black/90 border-t border-white/10 flex items-center justify-around">
+      <button type="button" onclick="triggerNativeCameraFallback()" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-slate-200">
+        기본 카메라 앱
+      </button>
+      <button type="button" onclick="captureFromLiveCamera()" title="촬영하기" class="w-16 h-16 rounded-full bg-white p-1 shadow-lg active:scale-95 transition flex items-center justify-center">
+        <div class="w-full h-full rounded-full border-2 border-slate-900 bg-white"></div>
+      </button>
+      <button type="button" onclick="switchCameraFacing()" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-slate-200 flex items-center gap-1">
+        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+        <span>전/후면</span>
+      </button>
+    </div>
+    <input id="native-camera-fallback-input" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleRawImageSelected(event)" />
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 2: SMART AUTO-CROP & 90° ROTATE EDITOR              -->
+  <!-- ========================================================= -->
+  <div id="crop-modal" class="fixed inset-0 z-50 hidden flex-col bg-slate-950 text-white">
+    <!-- Top Header -->
+    <div class="flex items-center justify-between px-4 py-3 bg-slate-900 border-b border-slate-800 shrink-0">
+      <div>
+        <h3 class="text-sm sm:text-base font-extrabold text-white flex items-center gap-1.5">
+          <i data-lucide="crop" class="w-4 h-4 text-indigo-400"></i>
+          <span>스마트 자동 자르기 &amp; 회전</span>
+        </h3>
+        <p class="text-[11px] text-slate-400">모서리를 드래그해 원하는 문제 영역만 깔끔하게 맞추세요</p>
+      </div>
+      <button type="button" onclick="closeCropModal()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <!-- Rotate & Auto-Detect Toolbar -->
+    <div class="px-4 py-2.5 bg-slate-900/90 border-b border-slate-800 flex items-center justify-center gap-2 shrink-0">
+      <button type="button" onclick="rotateCropSourceImage(90)" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white border border-slate-700 transition flex items-center gap-1.5">
+        <i data-lucide="rotate-cw" class="w-4 h-4 text-indigo-400"></i>
+        <span>90° 회전</span>
+      </button>
+      <button type="button" onclick="runAutoTextCropDetection()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-emerald-300 border border-slate-700 transition flex items-center gap-1.5">
+        <i data-lucide="scan-text" class="w-4 h-4"></i>
+        <span>자동 영역 재탐색</span>
+      </button>
+      <button type="button" onclick="resetCropToFullImage()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 border border-slate-700 transition">
+        전체 선택
+      </button>
+    </div>
+
+    <!-- Interactive Crop Canvas Workspace -->
+    <div id="crop-workspace" class="relative flex-1 flex items-center justify-center p-4 overflow-hidden select-none touch-none bg-slate-950">
+      <canvas id="crop-canvas" class="max-w-full max-h-full rounded-lg shadow-2xl touch-none"></canvas>
+    </div>
+
+    <!-- Bottom Extraction Action Buttons -->
+    <div class="px-4 py-3.5 bg-slate-900 border-t border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2 shrink-0">
+      <button type="button" onclick="confirmCropAndExtract('full')" class="flex-1 py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs sm:text-sm shadow-lg transition flex items-center justify-center gap-1.5">
+        <i data-lucide="file-text" class="w-4 h-4"></i>
+        <span>원문 전체 추출 (1장 생성)</span>
+      </button>
+      <button type="button" onclick="confirmCropAndExtract('ox')" class="flex-1 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs sm:text-sm shadow-lg transition flex items-center justify-center gap-1.5">
+        <i data-lucide="split" class="w-4 h-4"></i>
+        <span>OX 지문 쪼개기 (여러 장 일괄 생성)</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 3: A4 12-DIVISION (3x4 GRID) PRINTABLE PNG MODAL    -->
+  <!-- ========================================================= -->
+  <div id="print-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-3 sm:p-4">
+    <div class="bg-white rounded-3xl shadow-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden animate-fade-in">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 class="text-base sm:text-lg font-extrabold text-slate-900">A4 12등분(3×4) 절취선 인쇄 이미지</h3>
+          <p class="text-xs text-slate-500 mt-0.5">선택된 <strong id="print-selected-count" class="text-indigo-600">0</strong>장의 카드를 A4 한 장당 12칸 격자로 배치합니다.</p>
+        </div>
+        <button type="button" onclick="closePrintModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1">
+        <!-- 3 Content Modes -->
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-2">1. 12등분 칸 출력 방식 선택</label>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <button type="button" id="print-opt-questions" onclick="setPrintLayoutMode('questions')" class="p-3 rounded-2xl border-2 border-indigo-600 bg-indigo-50/70 text-left transition">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-xs font-extrabold text-indigo-700">① 문제만 뽑기</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-600 text-white">시험지용</span>
+              </div>
+              <p class="text-[11px] text-slate-600">12칸 각각에 앞면(문제)만 인쇄</p>
+            </button>
+
+            <button type="button" id="print-opt-answers" onclick="setPrintLayoutMode('answers')" class="p-3 rounded-2xl border-2 border-slate-200 bg-white hover:border-indigo-300 text-left transition">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-xs font-extrabold text-slate-800">② 정답/해설만 뽑기</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-200 text-slate-700">해설지용</span>
+              </div>
+              <p class="text-[11px] text-slate-500">12칸 각각에 뒷면(정답/해설)만 인쇄</p>
+            </button>
+
+            <button type="button" id="print-opt-both" onclick="setPrintLayoutMode('both')" class="p-3 rounded-2xl border-2 border-slate-200 bg-white hover:border-indigo-300 text-left transition">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-xs font-extrabold text-slate-800">③ 문제 + 정답 함께</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-200 text-slate-700">통합카드</span>
+              </div>
+              <p class="text-[11px] text-slate-500">한 칸 위쪽에 문제, 아래쪽에 정답 배치</p>
+            </button>
+          </div>
+
+          <!-- Duplex Mirror Option (Visible when 'answers' is selected) -->
+          <div id="duplex-mirror-option-box" class="hidden mt-2.5 p-2.5 rounded-xl bg-amber-50 border border-amber-200/80 flex items-center justify-between gap-2">
+            <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-bold text-amber-900 select-none">
+              <input id="duplex-mirror-checkbox" type="checkbox" onchange="renderPrintPagesPreview()" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
+              <span>양면 인쇄용 좌우 반전 정렬 (1열 ↔ 3열 위치 교차)</span>
+            </label>
+            <span class="text-[10px] text-amber-700 shrink-0">앞면과 뒷면 위치 일치</span>
+          </div>
+        </div>
+
+        <!-- Generated A4 Pages Preview -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <label class="text-xs font-bold text-slate-700">2. A4 12등분 인쇄 이미지 미리보기 (<span id="print-page-total">0</span>페이지)</label>
+            <button type="button" onclick="downloadAllGeneratedPrintPages()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition flex items-center gap-1.5">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              <span>전체 페이지 PNG 저장</span>
+            </button>
+          </div>
+          <div id="print-pages-preview-container" class="space-y-4 bg-slate-100 p-3 rounded-2xl border border-slate-200 max-h-[45vh] overflow-y-auto"></div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50 flex justify-end">
+        <button type="button" onclick="closePrintModal()" class="px-5 py-2.5 rounded-xl text-xs font-bold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- AUTHENTICATION SCREEN                                     -->
+  <!-- ========================================================= -->
+  <div id="auth-screen" class="hidden min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-indigo-50 via-white to-blue-50">
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-xl border border-slate-100 p-7 sm:p-9 animate-fade-in">
+      <div class="flex flex-col items-center text-center mb-7">
+        <div class="w-14 h-14 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-lg shadow-indigo-200 mb-4">
+          <i data-lucide="layers" class="w-7 h-7"></i>
+        </div>
+        <div class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-bold mb-1.5">
+          공인중개사 1·2차 맞춤형
+        </div>
+        <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">나만의 라이트너 암기장</h1>
+        <p class="text-sm text-slate-500 mt-1.5">브라우저 자동 저장 · 스마트 크롭 · A4 12등분 인쇄</p>
+      </div>
+
+      <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-xl mb-6">
+        <button id="tab-login-mode" onclick="setAuthMode('login')" class="py-2 text-sm font-bold rounded-lg bg-white text-indigo-600 shadow-sm transition">로그인</button>
+        <button id="tab-signup-mode" onclick="setAuthMode('signup')" class="py-2 text-sm font-medium rounded-lg text-slate-600 hover:text-slate-900 transition">회원가입</button>
+      </div>
+
+      <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">아이디 (또는 이메일)</label>
+          <input id="auth-email" type="text" required placeholder="예: pass2026 또는 이메일 주소" class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-slate-50/50" />
+          <p class="text-[11px] text-slate-400 mt-1">* 아이디만 입력 시 자동으로 <code>@leitner.app</code> 계정이 연결됩니다.</p>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">비밀번호 (6자 이상)</label>
+          <input id="auth-password" type="password" required minlength="6" placeholder="비밀번호를 입력하세요" class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-slate-50/50" />
+        </div>
+        <button id="auth-submit-btn" type="submit" class="w-full py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-md shadow-indigo-200 transition flex items-center justify-center gap-2">
+          <span>로그인하기</span>
+        </button>
+      </form>
+
+      <div class="relative my-6">
+        <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-slate-200"></div></div>
+        <div class="relative flex justify-center text-xs"><span class="bg-white px-3 text-slate-400">또는 간편 시작</span></div>
+      </div>
+
+      <div class="space-y-2.5">
+        <button onclick="handleGoogleSignIn()" class="w-full py-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-sm transition flex items-center justify-center gap-2.5">
+          <svg class="w-4 h-4" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/><path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/></svg>
+          <span>Google 계정으로 계속하기</span>
+        </button>
+        <button onclick="handleGuestSignIn()" class="w-full py-2.5 rounded-xl text-xs font-medium text-slate-500 hover:text-indigo-600 hover:bg-indigo-50/50 transition">
+          게스트(즉시 시작 · 브라우저 저장) 모드로 시작하기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MAIN APPLICATION SCREEN                                   -->
+  <!-- ========================================================= -->
+  <div id="app-screen" class="hidden flex-1 flex flex-col max-w-4xl w-full mx-auto pb-16 sm:pb-10">
+
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-3.5 sm:px-4 py-2.5 sm:py-3">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+            <i data-lucide="layers" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-sm sm:text-lg font-extrabold text-slate-900 leading-tight truncate">나만의 라이트너 암기장</h1>
+            <p id="user-display-id" class="text-[11px] text-slate-500 truncate max-w-[165px] sm:max-w-xs">연결 확인 중...</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="header-settings-btn" onclick="openSettingsModal()" title="Gemini API 키 설정" class="px-2.5 py-2 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200/70 transition flex items-center gap-1.5">
+            <i data-lucide="key-round" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">API 설정</span>
+            <span id="api-key-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          </button>
+          <button onclick="exportToExcelCSV()" title="엑셀(CSV) 다운로드" class="px-2.5 py-2 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200/70 transition flex items-center gap-1.5">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">엑셀 저장</span>
+          </button>
+          <button onclick="openBulkImportModal()" title="엑셀(CSV) 불러오기" class="px-2.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition flex items-center gap-1.5">
+            <i data-lucide="upload" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">불러오기</span>
+          </button>
+          <button onclick="handleLogout()" title="로그아웃" class="p-2 rounded-xl text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Custom Editable Subject Tabs Bar -->
+      <div class="mt-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+        <div id="custom-tabs-list" class="flex items-center gap-1.5"></div>
+        <button onclick="promptAddTab(false)" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/70 transition flex items-center gap-1">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+          <span>탭 추가</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Active Tab Title & Quick Manage Controls -->
+    <div class="px-3.5 sm:px-4 pt-3 pb-1.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <h2 id="active-tab-heading" class="text-base sm:text-xl font-extrabold text-slate-900 truncate">전체 과목 통합</h2>
+        <span id="active-tab-total-badge" class="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-200/80 text-slate-700 shrink-0">0장</span>
+      </div>
+      <div id="tab-edit-actions" class="hidden items-center gap-1 shrink-0">
+        <button onclick="promptRenameTab(activeTabId)" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-200/70 transition flex items-center gap-1">
+          <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+          <span>이름 수정</span>
+        </button>
+        <button onclick="promptDeleteTab(activeTabId)" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-rose-600 hover:bg-rose-50 transition flex items-center gap-1">
+          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          <span>삭제</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Leitner Box Status Pipeline -->
+    <section id="dashboard-pipeline-section" class="px-3.5 sm:px-4 py-1.5">
+      <div class="bg-white rounded-2xl border border-slate-200/80 p-3 sm:p-4 shadow-sm">
+        <div class="flex items-center justify-between mb-2.5">
+          <div class="flex items-center gap-1.5">
+            <i data-lucide="box" class="w-4 h-4 text-indigo-600"></i>
+            <span class="text-xs sm:text-sm font-bold text-slate-800">라이트너 복습 박스 현황</span>
+          </div>
+          <span class="text-[11px] text-slate-400">1일 → 3일 → 7일 → 15일 → 30일</span>
+        </div>
+
+        <div id="leitner-boxes-grid" class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 sm:gap-2"></div>
+
+        <div class="mt-3 pt-3 border-t border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
+          <div class="text-xs text-slate-600 flex items-center gap-2">
+            <span class="inline-flex w-2.5 h-2.5 rounded-full bg-indigo-600 animate-pulse"></span>
+            <span>오늘 복습 예정 카드: <strong id="due-today-count" class="text-indigo-600 text-sm font-extrabold">0</strong>장</span>
+          </div>
+          <button id="start-study-btn" onclick="startStudySession()" class="px-5 py-2.5 sm:py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold text-xs sm:text-sm shadow-sm shadow-indigo-200 transition flex items-center justify-center gap-2">
+            <i data-lucide="play-circle" class="w-4 h-4"></i>
+            <span id="start-study-btn-text">오늘의 복습 시작하기</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- View Switcher Navigation -->
+    <div class="px-3.5 sm:px-4 py-1.5">
+      <div class="grid grid-cols-3 bg-slate-200/70 p-1 rounded-2xl">
+        <button id="nav-btn-add" onclick="switchSubView('add')" class="py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-white text-indigo-600 shadow-sm transition flex items-center justify-center gap-1.5">
+          <i data-lucide="plus-circle" class="w-4 h-4"></i>
+          <span>카드 등록</span>
+        </button>
+        <button id="nav-btn-study" onclick="handleStudyNavClick()" class="py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1.5">
+          <i data-lucide="brain-circuit" class="w-4 h-4"></i>
+          <span>복습 모드</span>
+        </button>
+        <button id="nav-btn-list" onclick="switchSubView('list')" class="py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1.5">
+          <i data-lucide="list-checks" class="w-4 h-4"></i>
+          <span>전체 목록 · 인쇄</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- SUB-VIEW 1: ADD / SMART CROP OCR / AI EXPLANATION FORM    -->
+    <!-- ========================================================= -->
+    <main id="view-add" class="px-3.5 sm:px-4 py-2 space-y-4 animate-fade-in">
+      <!-- Missing API Key Banner -->
+      <div id="api-key-warning-banner" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div class="flex items-start sm:items-center gap-2.5 text-xs text-amber-900">
+          <i data-lucide="alert-circle" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5 sm:mt-0"></i>
+          <span><strong>Gemini API 키가 미등록 상태입니다.</strong> 사진 변환(OCR)과 AI 정답 자동 생성을 쓰려면 키를 등록해 주세요.</span>
+        </div>
+        <button type="button" onclick="openSettingsModal()" class="shrink-0 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition">
+          API 키 입력하기
+        </button>
+      </div>
+
+      <!-- AI Photo OCR + Auto Crop Card Box -->
+      <div class="bg-gradient-to-r from-indigo-600 to-blue-600 rounded-2xl p-4 sm:p-5 text-white shadow-md">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/20 text-[11px] font-bold mb-1.5">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              <span>스마트 자동 자르기 · 90° 회전 · AI 텍스트 추출</span>
+            </div>
+            <h3 class="text-base sm:text-lg font-bold">문제집 사진 찍으면 자동 영역 자르기 후 변환</h3>
+            <p class="text-xs text-indigo-100 mt-0.5">대충 찍어도 불필요한 여백을 자동으로 잘라내고 문제와 정답·해설을 추출합니다.</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <!-- Button 1: Live Camera Viewfinder -->
+            <button type="button" onclick="openLiveCamera()" class="cursor-pointer px-4 py-2.5 rounded-xl bg-white text-indigo-700 hover:bg-indigo-50 font-bold text-xs sm:text-sm shadow-sm transition flex items-center justify-center gap-1.5">
+              <i data-lucide="camera" class="w-4 h-4"></i>
+              <span>카메라 촬영</span>
+            </button>
+
+            <!-- Button 2: Gallery / File Picker (No capture attribute) -->
+            <label class="cursor-pointer px-4 py-2.5 rounded-xl bg-indigo-500/55 hover:bg-indigo-500/75 text-white border border-white/30 font-bold text-xs sm:text-sm transition flex items-center justify-center gap-1.5">
+              <i data-lucide="image" class="w-4 h-4"></i>
+              <span>앨범/파일 선택</span>
+              <input id="ocr-gallery-input" type="file" accept="image/*" class="hidden" onchange="handleRawImageSelected(event)" />
+            </label>
+          </div>
+        </div>
+
+        <!-- OCR Loading / Preview Status -->
+        <div id="ocr-status-box" class="hidden mt-4 pt-3.5 border-t border-white/20">
+          <div class="flex items-center gap-3">
+            <img id="ocr-preview-thumb" src="" alt="미리보기" class="w-14 h-14 rounded-xl object-cover border border-white/30 bg-white/10" />
+            <div class="flex-1 min-w-0">
+              <div id="ocr-loading-indicator" class="flex items-center gap-2 text-xs sm:text-sm font-semibold">
+                <svg class="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                <span>AI가 잘라낸 이미지에서 문제와 판례·조문 해설을 추출 중입니다...</span>
+              </div>
+              <p id="ocr-result-msg" class="hidden text-xs text-emerald-200 font-semibold">추출 완료! 아래 입력창에서 내용을 확인하고 저장하세요.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- OX Split Preview Container -->
+      <div id="ox-preview-box" class="hidden bg-white rounded-2xl border-2 border-indigo-200 p-4 sm:p-5 shadow-sm space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h4 class="text-sm sm:text-base font-extrabold text-slate-900">OX 지문 분리 미리보기</h4>
+            <p class="text-xs text-slate-500">저장할 OX 카드를 체크하고 문구를 수정한 뒤 일괄 저장하세요.</p>
+          </div>
+          <button type="button" onclick="closeOxPreview()" class="text-xs font-semibold text-slate-400 hover:text-slate-600">닫기</button>
+        </div>
+        <div id="ox-preview-list" class="space-y-2.5 max-h-[380px] overflow-y-auto pr-1"></div>
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="saveSelectedOxCards()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-sm transition">
+            선택한 OX 카드 일괄 저장
+          </button>
+        </div>
+      </div>
+
+      <!-- Manual / Edited Card Input Form -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-6 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2 border-b border-slate-100">
+          <h3 id="card-form-title" class="text-base font-bold text-slate-900">새 암기 카드 만들기</h3>
+
+          <!-- Inline Tab Selector + Instant Add / Rename / Delete Controls -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <label for="card-tab-select" class="text-xs font-semibold text-slate-500">저장할 탭:</label>
+            <select id="card-tab-select" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-indigo-700 bg-indigo-50/70 focus:outline-none focus:ring-2 focus:ring-indigo-500 max-w-[165px] sm:max-w-[200px]"></select>
+            <button type="button" onclick="promptAddTab(true)" title="새 탭 추가" class="px-2.5 py-1.5 rounded-xl text-xs font-bold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/80 transition flex items-center gap-1">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>탭 추가</span>
+            </button>
+            <button type="button" onclick="promptRenameSelectedFormTab()" title="선택된 탭 이름 수정" class="px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition flex items-center gap-1">
+              <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              <span>수정</span>
+            </button>
+            <button type="button" onclick="promptDeleteSelectedFormTab()" title="선택된 탭 삭제" class="px-2.5 py-1.5 rounded-xl text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200/80 transition flex items-center gap-1">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              <span>삭제</span>
+            </button>
+          </div>
+        </div>
+
+        <input type="hidden" id="editing-card-id" value="" />
+
+        <!-- Front Input (Question) -->
+        <div>
+          <label class="flex items-center justify-between text-xs font-bold text-slate-700 mb-1.5">
+            <span>앞면 (문제 / 핵심 개념 / 선택지)</span>
+            <span class="text-[11px] font-normal text-slate-400">문제를 적은 뒤 아래 AI 자동 채우기 활용 가능</span>
+          </label>
+          <textarea id="card-front-input" rows="5" placeholder="암기할 문제나 법조문 질문을 입력하세요..." class="w-full p-3.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-slate-50/40"></textarea>
+
+          <!-- AI Auto-Generate Answer & Explanation Button -->
+          <div class="mt-2 flex items-center justify-end">
+            <button type="button" id="ai-gen-back-btn" onclick="generateAnswerForFrontText()" class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
+              <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
+              <span id="ai-gen-back-btn-text">앞면 문제로 AI 정답·해설 자동 채우기</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Back Input (Answer & Explanation) -->
+        <div>
+          <label class="flex items-center justify-between text-xs font-bold text-slate-700 mb-1.5">
+            <span>뒷면 (정답 / 판례 및 조문 해설)</span>
+            <span class="text-[11px] font-normal text-slate-400">저장 전 자유롭게 편집 가능</span>
+          </label>
+          <textarea id="card-back-input" rows="5" placeholder="정답과 핵심 해설을 입력하거나 위 [앞면 문제로 AI 정답·해설 자동 채우기] 버튼을 누르세요..." class="w-full p-3.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-slate-50/40"></textarea>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button id="cancel-edit-btn" onclick="resetCardForm()" class="hidden px-4 py-3 rounded-xl text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">수정 취소</button>
+          <button onclick="saveCard()" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-sm shadow-indigo-200 transition flex items-center justify-center gap-2">
+            <i data-lucide="save" class="w-4 h-4"></i>
+            <span id="save-card-btn-text">암기장에 저장하기 (1일차 박스)</span>
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- ========================================================= -->
+    <!-- SUB-VIEW 2: LEITNER STUDY SESSION (SCROLL-OPTIMIZED)      -->
+    <!-- ========================================================= -->
+    <main id="view-study" class="hidden px-3.5 sm:px-4 py-2 flex-1 flex flex-col animate-fade-in">
+      <div id="study-active-container" class="hidden flex-1 flex flex-col">
+        <!-- Session Progress Bar -->
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-3 mb-2.5 shadow-sm">
+          <div class="flex items-center justify-between text-xs font-bold mb-1.5">
+            <span id="study-session-label" class="text-indigo-600">오늘의 라이트너 복습</span>
+            <span id="study-progress-text" class="text-slate-600">남은 카드: 0장</span>
+          </div>
+          <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+            <div id="study-progress-bar" class="h-full bg-indigo-600 transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- Flashcard Flip Area -->
+        <div class="perspective-1000 w-full h-[54vh] min-h-[340px] max-h-[540px] flex flex-col">
+          <div id="flashcard-inner" class="transform-style-3d relative w-full h-full">
+
+            <!-- CARD FRONT (QUESTION) -->
+            <div class="backface-hidden absolute inset-0 bg-white rounded-3xl border-2 border-slate-200/90 shadow-md flex flex-col overflow-hidden">
+              <div onclick="flipFlashcard()" class="cursor-pointer px-4 sm:px-6 pt-4 pb-2.5 border-b border-slate-100 flex items-center justify-between gap-2 shrink-0 bg-white">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span id="study-card-tab-badge" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700">과목</span>
+                  <span id="study-card-box-badge" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">Box 1 (1일 뒤)</span>
+                </div>
+                <span id="study-card-retry-badge" class="hidden px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-100 text-amber-800 shrink-0">당일 재확인</span>
+              </div>
+
+              <div id="study-front-scroll" class="card-scroll-area flex-1 px-4 sm:px-7 py-3.5 flex flex-col">
+                <span class="block text-[11px] font-bold tracking-wider uppercase text-slate-400 mb-2 shrink-0">QUESTION (문제)</span>
+                <p id="study-card-front-text" class="text-[15px] sm:text-[17px] font-semibold text-slate-900 whitespace-pre-line leading-relaxed text-left break-keep"></p>
+              </div>
+
+              <div onclick="flipFlashcard()" class="cursor-pointer px-4 py-2.5 border-t border-slate-100 bg-slate-50/70 text-center text-xs font-semibold text-indigo-600 flex items-center justify-center gap-1.5 shrink-0">
+                <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
+                <span>이 영역 또는 하단 버튼을 눌러 정답 확인</span>
+              </div>
+            </div>
+
+            <!-- CARD BACK (ANSWER & EXPLANATION) -->
+            <div class="backface-hidden rotate-y-180 absolute inset-0 bg-indigo-50/35 rounded-3xl border-2 border-indigo-300 shadow-md flex flex-col overflow-hidden">
+              <div onclick="flipFlashcard()" class="cursor-pointer px-4 sm:px-6 pt-4 pb-2.5 border-b border-indigo-100 flex items-center justify-between gap-2 shrink-0 bg-indigo-50/60">
+                <span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-600 text-white">ANSWER (정답 및 해설)</span>
+                <span id="study-card-next-info" class="text-[11px] sm:text-xs font-semibold text-indigo-700 truncate">성공 시 다음 단계 이동</span>
+              </div>
+
+              <div id="study-back-scroll" class="card-scroll-area flex-1 px-4 sm:px-7 py-3.5 flex flex-col bg-white/85">
+                <p id="study-card-back-text" class="text-[14px] sm:text-[16px] font-medium text-slate-900 whitespace-pre-line leading-relaxed text-left break-keep"></p>
+              </div>
+
+              <div onclick="flipFlashcard()" class="cursor-pointer px-4 py-2.5 border-t border-indigo-100 bg-indigo-50/60 text-center text-xs font-semibold text-indigo-600 flex items-center justify-center gap-1.5 shrink-0">
+                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                <span>문제 다시 보기 (터치)</span>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Study Action Buttons -->
+        <div class="mt-3 shrink-0">
+          <button id="reveal-answer-btn" onclick="flipFlashcard()" class="w-full py-3.5 sm:py-4 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm sm:text-base shadow-md transition flex items-center justify-center gap-2">
+            <i data-lucide="eye" class="w-5 h-5"></i>
+            <span>정답 확인하기</span>
+          </button>
+
+          <div id="grade-buttons-row" class="hidden grid-cols-2 gap-2.5 sm:gap-3">
+            <button onclick="gradeCurrentCard(false)" class="py-3 px-2.5 rounded-2xl bg-rose-50 hover:bg-rose-100 border-2 border-rose-200 text-rose-700 font-extrabold text-sm sm:text-base transition flex flex-col items-center justify-center">
+              <span class="flex items-center gap-1.5"><i data-lucide="x-circle" class="w-5 h-5"></i> 기억 안 남 (X)</span>
+              <span class="text-[11px] font-medium text-rose-500 mt-0.5">오늘 맨 뒤로 → 내일 1일차</span>
+            </button>
+            <button onclick="gradeCurrentCard(true)" class="py-3 px-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm sm:text-base shadow-md shadow-emerald-200 transition flex flex-col items-center justify-center">
+              <span class="flex items-center gap-1.5"><i data-lucide="check-circle-2" class="w-5 h-5"></i> 외웠음 (O)</span>
+              <span id="pass-btn-subtext" class="text-[11px] font-medium text-emerald-100 mt-0.5">다음 복습 박스로 이동</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Empty / Completed Study Screen -->
+      <div id="study-empty-container" class="bg-white rounded-3xl border border-slate-200/80 p-8 text-center my-auto shadow-sm">
+        <div class="w-16 h-16 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-4">
+          <i data-lucide="trophy" class="w-8 h-8"></i>
+        </div>
+        <h3 class="text-lg sm:text-xl font-extrabold text-slate-900">오늘 복습할 카드를 모두 마쳤습니다!</h3>
+        <p class="text-xs sm:text-sm text-slate-500 mt-2 max-w-md mx-auto leading-relaxed">
+          복습 주기에 따라 1일·3일·7일·15일·30일차 카드가 도래하면 자동으로 오늘의 복습 대기열에 올라옵니다.
+        </p>
+        <div class="mt-6 flex flex-col sm:flex-row items-center justify-center gap-2.5">
+          <button onclick="switchSubView('add')" class="w-full sm:w-auto px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm transition">
+            + 새 문제 추가하기
+          </button>
+          <button onclick="startPracticeAllMode()" class="w-full sm:w-auto px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition">
+            복습일 무관하게 전체 자율 연습
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- ========================================================= -->
+    <!-- SUB-VIEW 3: CARD LIST, SELECTION & A4 12-GRID PRINT PNG     -->
+    <!-- ========================================================= -->
+    <main id="view-list" class="hidden px-3.5 sm:px-4 py-2 space-y-3 animate-fade-in">
+      <!-- Search and Box Filter -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 p-3 flex flex-col sm:flex-row gap-2 shadow-sm">
+        <div class="relative flex-1">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+          <input id="search-cards-input" type="text" oninput="renderCardList()" placeholder="문제 또는 정답 키워드 검색..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <select id="filter-box-select" onchange="renderCardList()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm font-semibold text-slate-700 bg-slate-50 focus:outline-none">
+          <option value="all">모든 박스 단계</option>
+          <option value="due">오늘 복습 대상만</option>
+          <option value="1">Box 1 (1일 뒤)</option>
+          <option value="2">Box 2 (3일 뒤)</option>
+          <option value="3">Box 3 (7일 뒤)</option>
+          <option value="4">Box 4 (15일 뒤)</option>
+          <option value="5">Box 5 (30일 뒤)</option>
+          <option value="6">완전 암기 (완료)</option>
+        </select>
+      </div>
+
+      <!-- Selection & A4 12-Grid Print Toolbar -->
+      <div class="bg-indigo-50/85 rounded-2xl border border-indigo-200/80 p-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <label class="inline-flex items-center gap-2 cursor-pointer text-xs sm:text-sm font-bold text-slate-800 select-none">
+            <input id="select-all-visible-checkbox" type="checkbox" onchange="toggleSelectAllVisible(this.checked)" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
+            <span>전체 선택 / 해제</span>
+          </label>
+          <span id="selected-cards-badge" class="px-2 py-0.5 rounded-full text-xs font-extrabold bg-indigo-600 text-white">0장 선택됨</span>
+        </div>
+
+        <button type="button" onclick="openPrintModal()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-sm transition flex items-center gap-1.5">
+          <i data-lucide="grid" class="w-3.5 h-3.5"></i>
+          <span>선택 카드 A4 12등분 인쇄 이미지(PNG) 만들기</span>
+        </button>
+      </div>
+
+      <!-- Cards List Container -->
+      <div id="cards-list-container" class="space-y-2.5"></div>
+    </main>
+
+  </div>
+
+  <!-- Bulk CSV / Text Import Modal -->
+  <div id="import-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6 animate-fade-in">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-lg font-bold text-slate-900">엑셀(CSV) / 텍스트 대량 불러오기</h3>
+        <button onclick="closeBulkImportModal()" class="p-1 text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <p class="text-xs text-slate-500 mb-3 leading-relaxed">
+        엑셀에서 저장한 <strong>CSV 파일</strong>을 선택하거나, 아래 입력창에 <strong>문제, 정답</strong> 순서로 붙여넣으세요. 줄바꿈이 있는 문제는 큰따옴표(<code>"..."</code>)로 감싸면 그대로 보존됩니다. 현재 선택된 탭(<strong id="import-target-tab-name" class="text-indigo-600"></strong>)에 저장됩니다.
+      </p>
+
+      <div class="mb-3">
+        <label class="cursor-pointer inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 text-xs font-bold transition">
+          <i data-lucide="file-up" class="w-4 h-4"></i>
+          <span>CSV 파일 선택 (.csv)</span>
+          <input type="file" accept=".csv,.txt" class="hidden" onchange="handleCSVFileSelect(event)" />
+        </label>
+      </div>
+
+      <textarea id="bulk-import-textarea" rows="6" placeholder="예시:&#10;&quot;토지의 자연적 특성 5가지는?&quot;,&quot;부동성, 부증성, 영속성, 개별성, 인접성&quot;&#10;&quot;소멸시효의 중단사유 3가지는?&quot;,&quot;청구, 압류·가압류·가처분, 승인&quot;" class="w-full p-3 rounded-xl border border-slate-200 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500 mb-4"></textarea>
+
+      <div class="flex justify-end gap-2">
+        <button onclick="closeBulkImportModal()" class="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200">취소</button>
+        <button onclick="processBulkImport()" class="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700">일괄 등록하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase & Application Logic -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      onAuthStateChanged,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signInAnonymously,
+      signInWithCustomToken,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      setDoc,
+      updateDoc,
+      deleteDoc,
+      writeBatch,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // 1. CONFIGURATION, STORAGE KEYS & STATE
+    // =========================================================================
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'leitner-realtor-app';
+    let firebaseConfig = null;
+    try {
+      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+        firebaseConfig = JSON.parse(__firebase_config);
+      }
+    } catch (e) {
+      console.warn("Firebase config parse fallback:", e);
+    }
+
+    const GEMINI_API_KEY_STORAGE = 'leitner_gemini_api_key';
+    const LOCAL_USER_STORAGE = 'leitner_local_active_user';
+    const getLocalTabsKey = (uid) => `leitner_local_tabs_${appId}_${uid}`;
+    const getLocalCardsKey = (uid) => `leitner_local_cards_${appId}_${uid}`;
+
+    let app = null;
+    let auth = null;
+    let db = null;
+    let currentUser = null;
+
+    // Default 6 Subjects for 공인중개사 1·2차
+    const DEFAULT_REALTOR_SUBJECTS = [
+      '부동산학개론',
+      '민법 및 민사특별법',
+      '공인중개사법령 및 실무',
+      '부동산공법',
+      '부동산공시법',
+      '부동산세법'
+    ];
+
+    // App Data State
+    let tabs = []; // [{ id, name, order }]
+    let cards = []; // [{ id, tabId, front, back, box, nextReviewDate, missedDate, createdAt }]
+    let activeTabId = 'ALL'; // 'ALL' or specific tab.id
+    let currentSubView = 'add'; // 'add' | 'study' | 'list'
+    let authMode = 'login'; // 'login' | 'signup'
+    let oxDraftCards = []; // [{ checked, front, back }]
+
+    // Selection & Print Image State
+    let selectedCardIds = new Set();
+    let printLayoutMode = 'questions'; // 'questions' | 'answers' | 'both'
+    let generatedPrintPages = []; // [{ dataUrl, filename }]
+
+    // Live Camera & Smart Crop Editor State
+    let cameraStream = null;
+    let currentFacingMode = 'environment';
+    let cropSourceCanvas = document.createElement('canvas');
+    let cropRect = { x: 0.08, y: 0.08, w: 0.84, h: 0.84 }; // Normalized [0..1]
+    let activeDragHandle = null; // 'nw' | 'ne' | 'sw' | 'se' | 'move' | null
+    let dragStartMouse = { x: 0, y: 0 };
+    let dragStartRect = { x: 0, y: 0, w: 0, h: 0 };
+
+    // Study Session State
+    let studyQueue = [];
+    let isCardFlipped = false;
+    let isPracticeAllMode = false;
+    let practiceTabId = null;
+    let initialQueueTotal = 0;
+    let completedInSessionCount = 0;
+    let isGradingCard = false;
+
+    let unsubTabs = null;
+    let unsubCards = null;
+
+    // Leitner Box Definitions:
+    // Box 1(1일) -> Box 2(3일) -> Box 3(7일) -> Box 4(15일) -> Box 5(30일) -> Box 6(완전 암기)
+    const LEITNER_BOXES = [
+      { box: 1, label: '1일 뒤', intervalDays: 1, color: 'bg-rose-50 text-rose-700 border-rose-200' },
+      { box: 2, label: '3일 뒤', intervalDays: 3, color: 'bg-amber-50 text-amber-700 border-amber-200' },
+      { box: 3, label: '7일 뒤', intervalDays: 7, color: 'bg-yellow-50 text-yellow-700 border-yellow-200' },
+      { box: 4, label: '15일 뒤', intervalDays: 15, color: 'bg-teal-50 text-teal-700 border-teal-200' },
+      { box: 5, label: '30일 뒤', intervalDays: 30, color: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+      { box: 6, label: '완전 암기', intervalDays: null, color: 'bg-emerald-50 text-emerald-700 border-emerald-200' }
+    ];
+
+    // =========================================================================
+    // 2. DATE & MODE HELPERS
+    // =========================================================================
+    function getTodayStr() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function addDaysStr(baseDateStr, days) {
+      const [y, m, d] = baseDateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      dt.setDate(dt.getDate() + days);
+      const ny = dt.getFullYear();
+      const nm = String(dt.getMonth() + 1).padStart(2, '0');
+      const nd = String(dt.getDate()).padStart(2, '0');
+      return `${ny}-${nm}-${nd}`;
+    }
+
+    function isMissedOnDate(card, targetDateStr = getTodayStr()) {
+      if (card.missedDate) {
+        return card.missedDate === targetDateStr;
+      }
+      // Backward compatibility for legacy boolean missedToday cards
+      return Boolean(card.missedToday) && card.nextReviewDate === targetDateStr;
+    }
+
+    function isCloudSyncActive() {
+      return Boolean(db && currentUser && !currentUser.isLocalFallback);
+    }
+
+    // =========================================================================
+    // 2-B. GEMINI API KEY MANAGEMENT (localStorage)
+    // =========================================================================
+    function getGeminiApiKey() {
+      try {
+        return (localStorage.getItem(GEMINI_API_KEY_STORAGE) || '').trim();
+      } catch (err) {
+        console.warn('API key read failed:', err);
+        return '';
+      }
+    }
+
+    function updateApiKeyStatusUI() {
+      const apiKey = getGeminiApiKey();
+      const dotEl = document.getElementById('api-key-status-dot');
+      const bannerEl = document.getElementById('api-key-warning-banner');
+      const statusBox = document.getElementById('settings-key-status-box');
+
+      if (dotEl) {
+        dotEl.className = apiKey
+          ? 'w-2 h-2 rounded-full bg-emerald-500'
+          : 'w-2 h-2 rounded-full bg-amber-400';
+      }
+
+      if (bannerEl) {
+        if (apiKey) bannerEl.classList.add('hidden');
+        else bannerEl.classList.remove('hidden');
+      }
+
+      if (statusBox) {
+        if (apiKey) {
+          const masked = apiKey.length > 8
+            ? `${apiKey.slice(0, 4)}••••${apiKey.slice(-4)}`
+            : '등록됨';
+          statusBox.className = 'mb-4 p-3 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs font-semibold flex items-center justify-between gap-2';
+          statusBox.innerHTML = `<span>상태: API 키 등록됨 (${escapeHTML(masked)})</span><span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px]">사용 가능</span>`;
+        } else {
+          statusBox.className = 'mb-4 p-3 rounded-xl border border-amber-200 bg-amber-50 text-amber-900 text-xs font-semibold flex items-center justify-between gap-2';
+          statusBox.innerHTML = `<span>상태: API 키 미등록</span><span class="px-2 py-0.5 rounded-full bg-amber-500 text-white text-[10px]">설정 필요</span>`;
+        }
+      }
+    }
+
+    window.openSettingsModal = function() {
+      const modal = document.getElementById('settings-modal');
+      const input = document.getElementById('gemini-api-key-input');
+      const eyeIcon = document.getElementById('api-key-eye-icon');
+
+      input.value = getGeminiApiKey();
+      input.type = 'password';
+      if (eyeIcon) eyeIcon.setAttribute('data-lucide', 'eye');
+
+      updateApiKeyStatusUI();
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+      setTimeout(() => input.focus(), 50);
+    };
+
+    window.closeSettingsModal = function() {
+      const modal = document.getElementById('settings-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    };
+
+    window.toggleApiKeyVisibility = function() {
+      const input = document.getElementById('gemini-api-key-input');
+      const eyeIcon = document.getElementById('api-key-eye-icon');
+      if (!input) return;
+      if (input.type === 'password') {
+        input.type = 'text';
+        if (eyeIcon) eyeIcon.setAttribute('data-lucide', 'eye-off');
+      } else {
+        input.type = 'password';
+        if (eyeIcon) eyeIcon.setAttribute('data-lucide', 'eye');
+      }
+      lucide.createIcons();
+    };
+
+    window.saveGeminiApiKey = function() {
+      const input = document.getElementById('gemini-api-key-input');
+      const val = (input?.value || '').trim();
+      if (!val) {
+        showToast('API 키를 입력해 주세요. 삭제하려면 [키 초기화]를 눌러주세요.', 'warning');
+        return;
+      }
+      try {
+        localStorage.setItem(GEMINI_API_KEY_STORAGE, val);
+      } catch (err) {
+        showToast('브라우저 localStorage 저장에 실패했습니다.', 'error');
+        return;
+      }
+      updateApiKeyStatusUI();
+      closeSettingsModal();
+      showToast('Gemini API 키가 브라우저에 저장되었습니다!', 'success');
+    };
+
+    window.clearGeminiApiKey = function() {
+      try {
+        localStorage.removeItem(GEMINI_API_KEY_STORAGE);
+      } catch (err) {
+        console.warn(err);
+      }
+      const input = document.getElementById('gemini-api-key-input');
+      if (input) input.value = '';
+      updateApiKeyStatusUI();
+      showToast('저장된 Gemini API 키가 초기화되었습니다.', 'info');
+    };
+
+    function ensureApiKeyOrPrompt() {
+      const key = getGeminiApiKey();
+      if (!key) {
+        showToast('Gemini API 키가 설정되지 않았습니다. 키를 먼저 입력해 주세요.', 'warning');
+        openSettingsModal();
+        return null;
+      }
+      return key;
+    }
+
+    // =========================================================================
+    // 2-C. LOCAL STORAGE PERSISTENCE (Fallback when Firebase is unavailable)
+    // =========================================================================
+    function saveLocalSessionUser(userObj) {
+      try {
+        localStorage.setItem(LOCAL_USER_STORAGE, JSON.stringify({
+          uid: userObj.uid,
+          email: userObj.email || '',
+          isAnonymous: Boolean(userObj.isAnonymous),
+          isLocalFallback: true
+        }));
+      } catch (err) {
+        console.warn('Session save error:', err);
+      }
+    }
+
+    function loadLocalSessionUser() {
+      try {
+        const raw = localStorage.getItem(LOCAL_USER_STORAGE);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.uid) {
+          return { ...parsed, isLocalFallback: true };
+        }
+      } catch (err) {
+        console.warn('Session load error:', err);
+      }
+      return null;
+    }
+
+    function saveLocalUserData() {
+      if (!currentUser || isCloudSyncActive()) return;
+      try {
+        localStorage.setItem(getLocalTabsKey(currentUser.uid), JSON.stringify(tabs));
+        localStorage.setItem(getLocalCardsKey(currentUser.uid), JSON.stringify(cards));
+      } catch (err) {
+        console.error('Local data save error:', err);
+        showToast('브라우저 저장 공간(localStorage) 저장 중 오류가 발생했습니다.', 'error');
+      }
+    }
+
+    function loadLocalUserData(uid) {
+      try {
+        const rawTabs = localStorage.getItem(getLocalTabsKey(uid));
+        const rawCards = localStorage.getItem(getLocalCardsKey(uid));
+        const parsedTabs = rawTabs ? JSON.parse(rawTabs) : null;
+        const parsedCards = rawCards ? JSON.parse(rawCards) : null;
+
+        if (Array.isArray(parsedTabs) && parsedTabs.length > 0) {
+          tabs = parsedTabs.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+          cards = Array.isArray(parsedCards) ? parsedCards : [];
+          cards.sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
+          return true;
+        }
+      } catch (err) {
+        console.warn('Local data load error:', err);
+      }
+      return false;
+    }
+
+    // =========================================================================
+    // 3. UI HELPERS (Toast & Custom Modal)
+    // =========================================================================
+    window.showToast = function(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const styles = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-slate-900 text-white',
+        warning: 'bg-amber-500 text-white'
+      };
+      toast.className = `${styles[type] || styles.info} px-4 py-3 rounded-2xl shadow-lg text-xs sm:text-sm font-semibold text-center animate-fade-in pointer-events-auto`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s';
+        setTimeout(() => toast.remove(), 250);
+      }, 2800);
+    };
+
+    function openCustomModal({ title, message, showInput = false, defaultValue = '', placeholder = '', confirmText = '확인', isDanger = false }) {
+      return new Promise((resolve) => {
+        const modal = document.getElementById('custom-modal');
+        const titleEl = document.getElementById('modal-title');
+        const msgEl = document.getElementById('modal-message');
+        const inputWrap = document.getElementById('modal-input-wrapper');
+        const inputEl = document.getElementById('modal-input');
+        const cancelBtn = document.getElementById('modal-cancel-btn');
+        const confirmBtn = document.getElementById('modal-confirm-btn');
+
+        titleEl.textContent = title;
+        msgEl.textContent = message;
+        confirmBtn.textContent = confirmText;
+        confirmBtn.className = isDanger
+          ? 'px-4 py-2 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 transition'
+          : 'px-4 py-2 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 transition';
+
+        if (showInput) {
+          inputWrap.classList.remove('hidden');
+          inputEl.value = defaultValue;
+          inputEl.placeholder = placeholder;
+          setTimeout(() => inputEl.focus(), 50);
+        } else {
+          inputWrap.classList.add('hidden');
+        }
+
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+
+        const cleanup = () => {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+          cancelBtn.onclick = null;
+          confirmBtn.onclick = null;
+          inputEl.onkeydown = null;
+        };
+
+        cancelBtn.onclick = () => {
+          cleanup();
+          resolve(null);
+        };
+
+        confirmBtn.onclick = () => {
+          const val = showInput ? inputEl.value.trim() : true;
+          cleanup();
+          resolve(val);
+        };
+
+        inputEl.onkeydown = (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            confirmBtn.click();
+          }
+        };
+      });
+    }
+
+    // =========================================================================
+    // 4. FIREBASE INIT & AUTHENTICATION
+    // =========================================================================
+    async function initApp() {
+      lucide.createIcons();
+      updateApiKeyStatusUI();
+      setupTapVsScrollFlipGuard();
+      setupCropCanvasEvents();
+
+      if (firebaseConfig && firebaseConfig.apiKey) {
+        try {
+          app = initializeApp(firebaseConfig);
+          auth = getAuth(app);
+          db = getFirestore(app);
+
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await signInWithCustomToken(auth, __initial_auth_token);
+          }
+
+          onAuthStateChanged(auth, async (user) => {
+            if (user) {
+              currentUser = user;
+              showMainApp(user);
+              subscribeUserData(user.uid);
+            } else {
+              const savedLocal = loadLocalSessionUser();
+              if (savedLocal) {
+                currentUser = savedLocal;
+                showMainApp(savedLocal);
+                seedDefaultDataIfEmpty();
+              } else {
+                currentUser = null;
+                detachListeners();
+                showAuthScreen();
+              }
+            }
+          });
+        } catch (err) {
+          console.error("Firebase init error:", err);
+          restoreLocalOrShowAuth();
+        }
+      } else {
+        restoreLocalOrShowAuth();
+      }
+    }
+
+    function restoreLocalOrShowAuth() {
+      const savedLocal = loadLocalSessionUser();
+      if (savedLocal) {
+        currentUser = savedLocal;
+        showMainApp(savedLocal);
+        seedDefaultDataIfEmpty();
+      } else {
+        showAuthScreen();
+      }
+    }
+
+    function setupTapVsScrollFlipGuard() {
+      ['study-front-scroll', 'study-back-scroll'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        let startY = 0;
+        let startX = 0;
+        let moved = false;
+
+        el.addEventListener('touchstart', (e) => {
+          const t = e.touches[0];
+          startY = t.clientY;
+          startX = t.clientX;
+          moved = false;
+        }, { passive: true });
+
+        el.addEventListener('touchmove', (e) => {
+          const t = e.touches[0];
+          if (Math.abs(t.clientY - startY) > 8 || Math.abs(t.clientX - startX) > 8) {
+            moved = true;
+          }
+        }, { passive: true });
+
+        el.addEventListener('click', () => {
+          const selection = window.getSelection()?.toString();
+          if (!moved && !selection) {
+            flipFlashcard();
+          }
+        });
+      });
+    }
+
+    function showAuthScreen() {
+      document.getElementById('auth-screen').classList.remove('hidden');
+      document.getElementById('app-screen').classList.add('hidden');
+      lucide.createIcons();
+    }
+
+    function showMainApp(user) {
+      document.getElementById('auth-screen').classList.add('hidden');
+      document.getElementById('app-screen').classList.remove('hidden');
+
+      const displayEl = document.getElementById('user-display-id');
+      const isLocal = Boolean(user.isLocalFallback || !db);
+      const modePrefix = isLocal ? '로컬 저장 · ' : '클라우드 동기화 · ';
+
+      if (user.isAnonymous) {
+        displayEl.textContent = `${modePrefix}게스트 (${user.uid.slice(0, 8)})`;
+      } else if (user.email) {
+        const cleanId = user.email.endsWith('@leitner.app')
+          ? user.email.replace('@leitner.app', '')
+          : user.email;
+        displayEl.textContent = `${modePrefix}${cleanId}`;
+      } else {
+        displayEl.textContent = `${modePrefix}${user.uid.slice(0, 10)}`;
+      }
+      updateApiKeyStatusUI();
+      lucide.createIcons();
+    }
+
+    window.setAuthMode = function(mode) {
+      authMode = mode;
+      const loginTab = document.getElementById('tab-login-mode');
+      const signupTab = document.getElementById('tab-signup-mode');
+      const submitBtn = document.getElementById('auth-submit-btn').querySelector('span');
+
+      if (mode === 'login') {
+        loginTab.className = 'py-2 text-sm font-bold rounded-lg bg-white text-indigo-600 shadow-sm transition';
+        signupTab.className = 'py-2 text-sm font-medium rounded-lg text-slate-600 hover:text-slate-900 transition';
+        submitBtn.textContent = '로그인하기';
+      } else {
+        signupTab.className = 'py-2 text-sm font-bold rounded-lg bg-white text-indigo-600 shadow-sm transition';
+        loginTab.className = 'py-2 text-sm font-medium rounded-lg text-slate-600 hover:text-slate-900 transition';
+        submitBtn.textContent = '회원가입 후 시작하기';
+      }
+    };
+
+    function formatIdToEmail(rawInput) {
+      const trimmed = rawInput.trim();
+      if (!trimmed.includes('@')) {
+        return `${trimmed}@leitner.app`;
+      }
+      return trimmed;
+    }
+
+    window.handleAuthSubmit = async function(e) {
+      e.preventDefault();
+      const rawId = document.getElementById('auth-email').value.trim();
+      const password = document.getElementById('auth-password').value;
+      const email = formatIdToEmail(rawId);
+
+      if (!auth) {
+        currentUser = {
+          uid: 'local-' + rawId.toLowerCase(),
+          email,
+          isLocalFallback: true
+        };
+        saveLocalSessionUser(currentUser);
+        showMainApp(currentUser);
+        seedDefaultDataIfEmpty();
+        showToast('로컬 저장 모드로 로그인되었습니다!', 'success');
+        return;
+      }
+
+      try {
+        if (authMode === 'login') {
+          await signInWithEmailAndPassword(auth, email, password);
+          showToast('로그인되었습니다!', 'success');
+        } else {
+          await createUserWithEmailAndPassword(auth, email, password);
+          showToast('회원가입이 완료되었습니다!', 'success');
+        }
+      } catch (err) {
+        let msg = '인증에 실패했습니다. 아이디와 비밀번호를 확인하세요.';
+        if (err.code === 'auth/email-already-in-use') msg = '이미 사용 중인 아이디입니다.';
+        else if (err.code === 'auth/invalid-email') msg = '아이디(이메일) 형식이 올바르지 않습니다. 영문/숫자 또는 이메일을 입력해 주세요.';
+        else if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found') msg = '아이디 또는 비밀번호가 일치하지 않습니다.';
+        else if (err.code === 'auth/weak-password') msg = '비밀번호는 6자 이상이어야 합니다.';
+        else if (err.code === 'auth/operation-not-allowed') {
+          msg = '이메일/비밀번호 로그인이 비활성화되어 있어 게스트 모드로 연결합니다.';
+          await signInAnonymously(auth);
+        }
+        showToast(msg, 'error');
+      }
+    };
+
+    window.handleGoogleSignIn = async function() {
+      if (!auth) {
+        currentUser = { uid: 'google-local-demo', email: 'google-demo@leitner.app', isLocalFallback: true };
+        saveLocalSessionUser(currentUser);
+        showMainApp(currentUser);
+        seedDefaultDataIfEmpty();
+        showToast('로컬 저장 모드로 시작합니다.', 'info');
+        return;
+      }
+      try {
+        const provider = new GoogleAuthProvider();
+        await signInWithPopup(auth, provider);
+        showToast('Google 계정으로 로그인되었습니다!', 'success');
+      } catch (err) {
+        showToast('Google 로그인 창이 닫혔거나 지원되지 않는 환경입니다.', 'warning');
+      }
+    };
+
+    window.handleGuestSignIn = async function() {
+      if (!auth) {
+        currentUser = { uid: 'guest-user', isAnonymous: true, isLocalFallback: true };
+        saveLocalSessionUser(currentUser);
+        showMainApp(currentUser);
+        seedDefaultDataIfEmpty();
+        showToast('게스트(브라우저 저장) 모드로 시작합니다.', 'info');
+        return;
+      }
+      try {
+        await signInAnonymously(auth);
+        showToast('게스트 모드로 시작합니다.', 'info');
+      } catch (err) {
+        currentUser = { uid: 'guest-local', isAnonymous: true, isLocalFallback: true };
+        saveLocalSessionUser(currentUser);
+        showMainApp(currentUser);
+        seedDefaultDataIfEmpty();
+        showToast('오프라인 로컬 모드로 시작합니다.', 'info');
+      }
+    };
+
+    window.handleLogout = async function() {
+      const storageNote = isCloudSyncActive()
+        ? '학습 데이터는 클라우드에 안전하게 보관됩니다.'
+        : '학습 데이터는 현재 브라우저에 안전하게 보관됩니다.';
+      const ok = await openCustomModal({
+        title: '로그아웃',
+        message: `로그아웃 하시겠습니까? ${storageNote}`,
+        confirmText: '로그아웃'
+      });
+      if (!ok) return;
+
+      try {
+        localStorage.removeItem(LOCAL_USER_STORAGE);
+      } catch (e) {}
+
+      tabs = [];
+      cards = [];
+      studyQueue = [];
+      selectedCardIds.clear();
+      activeTabId = 'ALL';
+      isPracticeAllMode = false;
+      practiceTabId = null;
+
+      if (auth && isCloudSyncActive()) {
+        await signOut(auth);
+      } else {
+        currentUser = null;
+        showAuthScreen();
+      }
+      showToast('로그아웃되었습니다.', 'info');
+    };
+
+    // =========================================================================
+    // 5. FIRESTORE REALTIME SYNC & 1·2차 전 과목 초기 세팅
+    // =========================================================================
+    function detachListeners() {
+      if (unsubTabs) { unsubTabs(); unsubTabs = null; }
+      if (unsubCards) { unsubCards(); unsubCards = null; }
+    }
+
+    function subscribeUserData(userId) {
+      detachListeners();
+      if (!db) return;
+
+      const tabsCol = collection(db, 'artifacts', appId, 'users', userId, 'tabs');
+      const cardsCol = collection(db, 'artifacts', appId, 'users', userId, 'cards');
+
+      let tabsInitialized = false;
+
+      unsubTabs = onSnapshot(tabsCol, async (snapshot) => {
+        const fetchedTabs = [];
+        snapshot.forEach((docSnap) => {
+          fetchedTabs.push({ id: docSnap.id, ...docSnap.data() });
+        });
+        fetchedTabs.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+        tabs = fetchedTabs;
+
+        if (!tabsInitialized && tabs.length === 0) {
+          tabsInitialized = true;
+          await seedInitialStarterData(userId);
+          return;
+        }
+        tabsInitialized = true;
+
+        if (activeTabId !== 'ALL' && !tabs.some(t => t.id === activeTabId)) {
+          activeTabId = 'ALL';
+        }
+        renderAllUI();
+      }, (error) => {
+        console.error("Tabs snapshot error:", error);
+        showToast('탭 데이터를 불러오는 중 오류가 발생했습니다.', 'error');
+      });
+
+      unsubCards = onSnapshot(cardsCol, (snapshot) => {
+        const fetchedCards = [];
+        snapshot.forEach((docSnap) => {
+          fetchedCards.push({ id: docSnap.id, ...docSnap.data() });
+        });
+        fetchedCards.sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
+        cards = fetchedCards;
+
+        const validIds = new Set(cards.map(c => c.id));
+        selectedCardIds.forEach(id => {
+          if (!validIds.has(id)) selectedCardIds.delete(id);
+        });
+
+        renderAllUI();
+      }, (error) => {
+        console.error("Cards snapshot error:", error);
+        showToast('카드 데이터를 불러오는 중 오류가 발생했습니다.', 'error');
+      });
+    }
+
+    async function seedInitialStarterData(userId) {
+      const today = getTodayStr();
+      const baseTs = Date.now();
+      const batch = writeBatch(db);
+      const createdTabIds = [];
+
+      for (let i = 0; i < DEFAULT_REALTOR_SUBJECTS.length; i++) {
+        const tabId = `tab_${baseTs}_${i + 1}`;
+        createdTabIds.push(tabId);
+        batch.set(doc(db, 'artifacts', appId, 'users', userId, 'tabs', tabId), {
+          name: DEFAULT_REALTOR_SUBJECTS[i],
+          order: i + 1
+        });
+      }
+
+      batch.set(doc(db, 'artifacts', appId, 'users', userId, 'cards', 'sample_1'), {
+        tabId: createdTabIds[0],
+        front: '토지의 자연적 특성 5가지는 무엇인가?',
+        back: '부동성(위치의 고정성), 부증성(비생산성), 영속성(불괴성), 개별성(비대체성), 인접성(연결성)',
+        box: 1,
+        nextReviewDate: today,
+        missedDate: null,
+        createdAt: Date.now()
+      });
+
+      await batch.commit();
+    }
+
+    function seedDefaultDataIfEmpty() {
+      const uid = currentUser?.uid || 'guest-user';
+      const restored = loadLocalUserData(uid);
+      if (!restored) {
+        const today = getTodayStr();
+        tabs = DEFAULT_REALTOR_SUBJECTS.map((name, idx) => ({
+          id: `tab_${idx + 1}`,
+          name,
+          order: idx + 1
+        }));
+        cards = [
+          {
+            id: 'c_1',
+            tabId: 'tab_1',
+            front: '토지의 자연적 특성 5가지는 무엇인가?',
+            back: '부동성(위치의 고정성), 부증성(비생산성), 영속성(불괴성), 개별성(비대체성), 인접성(연결성)',
+            box: 1,
+            nextReviewDate: today,
+            missedDate: null,
+            createdAt: Date.now()
+          }
+        ];
+        saveLocalUserData();
+      }
+      if (activeTabId !== 'ALL' && !tabs.some(t => t.id === activeTabId)) {
+        activeTabId = 'ALL';
+      }
+      renderAllUI();
+    }
+
+    // =========================================================================
+    // 6. CUSTOM TAB MANAGEMENT
+    // =========================================================================
+    window.selectTab = function(tabId) {
+      activeTabId = tabId;
+      renderAllUI();
+      if (currentSubView === 'study') {
+        startStudySession(true);
+      }
+    };
+
+    window.promptAddTab = async function(selectInFormAfterAdd = false) {
+      const name = await openCustomModal({
+        title: '새 과목/단원 탭 추가',
+        message: '원하시는 과목 또는 단원 이름을 자유롭게 입력하세요.\n(예: 민법 총칙, 공법 국계법, 중개사법 암기노트 등)',
+        showInput: true,
+        placeholder: '과목/탭 제목 입력...',
+        confirmText: '추가하기'
+      });
+      if (!name) return;
+
+      const newId = 'tab_' + Date.now();
+      const nextOrder = tabs.length > 0 ? Math.max(...tabs.map(t => t.order || 0)) + 1 : 1;
+
+      if (isCloudSyncActive()) {
+        await setDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'tabs', newId), {
+          name,
+          order: nextOrder
+        });
+      } else {
+        tabs.push({ id: newId, name, order: nextOrder });
+        saveLocalUserData();
+      }
+
+      if (selectInFormAfterAdd) {
+        renderAllUI();
+        const selectEl = document.getElementById('card-tab-select');
+        if (selectEl) selectEl.value = newId;
+      } else {
+        activeTabId = newId;
+        renderAllUI();
+      }
+      showToast(`'${name}' 탭이 추가되었습니다.`, 'success');
+    };
+
+    window.promptRenameSelectedFormTab = function() {
+      const selectEl = document.getElementById('card-tab-select');
+      if (!selectEl || !selectEl.value) return;
+      promptRenameTab(selectEl.value);
+    };
+
+    window.promptRenameTab = async function(targetTabId) {
+      if (!targetTabId || targetTabId === 'ALL') return;
+      const target = tabs.find(t => t.id === targetTabId);
+      if (!target) return;
+
+      const newName = await openCustomModal({
+        title: '과목/탭 이름 수정',
+        message: `'${target.name}' 탭의 새 이름을 입력하세요.`,
+        showInput: true,
+        defaultValue: target.name,
+        confirmText: '변경하기'
+      });
+      if (!newName || newName === target.name) return;
+
+      if (isCloudSyncActive()) {
+        await updateDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'tabs', target.id), {
+          name: newName
+        });
+      } else {
+        target.name = newName;
+        saveLocalUserData();
+        renderAllUI();
+      }
+      showToast('탭 이름이 변경되었습니다.', 'success');
+    };
+
+    window.promptDeleteSelectedFormTab = function() {
+      const selectEl = document.getElementById('card-tab-select');
+      if (!selectEl || !selectEl.value) return;
+      promptDeleteTab(selectEl.value);
+    };
+
+    window.promptDeleteTab = async function(targetTabId) {
+      if (!targetTabId || targetTabId === 'ALL') return;
+      if (tabs.length <= 1) {
+        showToast('최소 1개 이상의 과목 탭이 남아 있어야 합니다.', 'warning');
+        return;
+      }
+
+      const target = tabs.find(t => t.id === targetTabId);
+      if (!target) return;
+
+      const tabCards = cards.filter(c => c.tabId === target.id);
+      const ok = await openCustomModal({
+        title: '과목/탭 삭제 확인',
+        message: `'${target.name}' 탭을 삭제하시겠습니까?\n이 탭에 속한 카드 ${tabCards.length}장도 함께 삭제됩니다.`,
+        confirmText: '삭제하기',
+        isDanger: true
+      });
+      if (!ok) return;
+
+      if (isCloudSyncActive()) {
+        const docsToDelete = [
+          doc(db, 'artifacts', appId, 'users', currentUser.uid, 'tabs', target.id),
+          ...tabCards.map(c => doc(db, 'artifacts', appId, 'users', currentUser.uid, 'cards', c.id))
+        ];
+        for (let i = 0; i < docsToDelete.length; i += 450) {
+          const batch = writeBatch(db);
+          docsToDelete.slice(i, i + 450).forEach(ref => batch.delete(ref));
+          await batch.commit();
+        }
+      } else {
+        tabs = tabs.filter(t => t.id !== target.id);
+        cards = cards.filter(c => c.tabId !== target.id);
+        tabCards.forEach(c => selectedCardIds.delete(c.id));
+        saveLocalUserData();
+      }
+
+      if (activeTabId === target.id) {
+        activeTabId = 'ALL';
+      }
+      renderAllUI();
+      showToast(`'${target.name}' 탭이 삭제되었습니다.`, 'info');
+    };
+
+    // =========================================================================
+    // 7. LIVE CAMERA VIEWFINDER + SMART AUTO-CROP & 90° ROTATE EDITOR
+    // =========================================================================
+    window.openLiveCamera = async function() {
+      const modal = document.getElementById('camera-modal');
+      const video = document.getElementById('camera-video');
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        triggerNativeCameraFallback();
+        return;
+      }
+
+      try {
+        stopCameraStream();
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: currentFacingMode },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 }
+          },
+          audio: false
+        });
+        video.srcObject = cameraStream;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        lucide.createIcons();
+      } catch (err) {
+        console.warn('Live camera unavailable, falling back to native camera input:', err);
+        triggerNativeCameraFallback();
+      }
+    };
+
+    window.closeLiveCamera = function() {
+      stopCameraStream();
+      const modal = document.getElementById('camera-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    };
+
+    function stopCameraStream() {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(track => track.stop());
+        cameraStream = null;
+      }
+    }
+
+    window.switchCameraFacing = async function() {
+      currentFacingMode = currentFacingMode === 'environment' ? 'user' : 'environment';
+      await openLiveCamera();
+    };
+
+    window.triggerNativeCameraFallback = function() {
+      closeLiveCamera();
+      const fallbackInput = document.getElementById('native-camera-fallback-input');
+      if (fallbackInput) fallbackInput.click();
+    };
+
+    window.captureFromLiveCamera = function() {
+      const video = document.getElementById('camera-video');
+      if (!video || !video.videoWidth) {
+        showToast('카메라 영상이 준비되지 않았습니다.', 'warning');
+        return;
+      }
+
+      const maxDim = 1600;
+      let w = video.videoWidth;
+      let h = video.videoHeight;
+      if (w > maxDim || h > maxDim) {
+        if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+        else { w = Math.round((w * maxDim) / h); h = maxDim; }
+      }
+
+      cropSourceCanvas.width = w;
+      cropSourceCanvas.height = h;
+      const ctx = cropSourceCanvas.getContext('2d');
+      ctx.drawImage(video, 0, 0, w, h);
+
+      closeLiveCamera();
+      openSmartCropModal();
+    };
+
+    window.handleRawImageSelected = function(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 1600;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+            else { w = Math.round((w * maxDim) / h); h = maxDim; }
+          }
+          cropSourceCanvas.width = w;
+          cropSourceCanvas.height = h;
+          const ctx = cropSourceCanvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          openSmartCropModal();
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
+    };
+
+    function openSmartCropModal() {
+      const modal = document.getElementById('crop-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+
+      runAutoTextCropDetection();
+    }
+
+    window.closeCropModal = function() {
+      const modal = document.getElementById('crop-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    };
+
+    window.rotateCropSourceImage = function(degrees = 90) {
+      const oldW = cropSourceCanvas.width;
+      const oldH = cropSourceCanvas.height;
+      const tempCanvas = document.createElement('canvas');
+      tempCanvas.width = oldH;
+      tempCanvas.height = oldW;
+      const tCtx = tempCanvas.getContext('2d');
+
+      tCtx.translate(oldH / 2, oldW / 2);
+      tCtx.rotate((degrees * Math.PI) / 180);
+      tCtx.drawImage(cropSourceCanvas, -oldW / 2, -oldH / 2);
+
+      cropSourceCanvas.width = oldH;
+      cropSourceCanvas.height = oldW;
+      const ctx = cropSourceCanvas.getContext('2d');
+      ctx.drawImage(tempCanvas, 0, 0);
+
+      runAutoTextCropDetection();
+    };
+
+    window.resetCropToFullImage = function() {
+      cropRect = { x: 0.02, y: 0.02, w: 0.96, h: 0.96 };
+      renderCropWorkspaceCanvas();
+    };
+
+    window.runAutoTextCropDetection = function() {
+      const w = cropSourceCanvas.width;
+      const h = cropSourceCanvas.height;
+      if (!w || !h) return;
+
+      const sampleW = 240;
+      const sampleH = Math.max(120, Math.round((h / w) * sampleW));
+      const tmp = document.createElement('canvas');
+      tmp.width = sampleW;
+      tmp.height = sampleH;
+      const tCtx = tmp.getContext('2d');
+      tCtx.drawImage(cropSourceCanvas, 0, 0, sampleW, sampleH);
+
+      const imgData = tCtx.getImageData(0, 0, sampleW, sampleH).data;
+
+      const gray = new Float32Array(sampleW * sampleH);
+      for (let i = 0; i < sampleW * sampleH; i++) {
+        const idx = i * 4;
+        gray[i] = 0.299 * imgData[idx] + 0.587 * imgData[idx + 1] + 0.114 * imgData[idx + 2];
+      }
+
+      const rowScore = new Float32Array(sampleH);
+      const colScore = new Float32Array(sampleW);
+
+      const marginX = Math.floor(sampleW * 0.03);
+      const marginY = Math.floor(sampleH * 0.03);
+
+      for (let y = marginY; y < sampleH - marginY; y++) {
+        for (let x = marginX; x < sampleW - marginX - 1; x++) {
+          const diff = Math.abs(gray[y * sampleW + x] - gray[y * sampleW + x + 1]);
+          if (diff > 28) {
+            rowScore[y] += 1;
+            colScore[x] += 1;
+          }
+        }
+      }
+
+      const rowThreshold = sampleW * 0.035;
+      const colThreshold = sampleH * 0.035;
+
+      let top = marginY;
+      while (top < sampleH - marginY && rowScore[top] < rowThreshold) top++;
+
+      let bottom = sampleH - marginY - 1;
+      while (bottom > top && rowScore[bottom] < rowThreshold) bottom--;
+
+      let left = marginX;
+      while (left < sampleW - marginX && colScore[left] < colThreshold) left++;
+
+      let right = sampleW - marginX - 1;
+      while (right > left && colScore[right] < colThreshold) right--;
+
+      if (bottom - top > sampleH * 0.12 && right - left > sampleW * 0.12) {
+        const padX = Math.round(sampleW * 0.04);
+        const padY = Math.round(sampleH * 0.04);
+        const nx = Math.max(0.02, (left - padX) / sampleW);
+        const ny = Math.max(0.02, (top - padY) / sampleH);
+        const nRight = Math.min(0.98, (right + padX) / sampleW);
+        const nBottom = Math.min(0.98, (bottom + padY) / sampleH);
+        cropRect = {
+          x: nx,
+          y: ny,
+          w: Math.max(0.15, nRight - nx),
+          h: Math.max(0.15, nBottom - ny)
+        };
+      } else {
+        cropRect = { x: 0.06, y: 0.06, w: 0.88, h: 0.88 };
+      }
+
+      renderCropWorkspaceCanvas();
+    };
+
+    function renderCropWorkspaceCanvas() {
+      const workspace = document.getElementById('crop-workspace');
+      const canvas = document.getElementById('crop-canvas');
+      if (!workspace || !canvas) return;
+
+      const maxW = Math.max(260, workspace.clientWidth - 24);
+      const maxH = Math.max(260, workspace.clientHeight - 24);
+      const srcW = cropSourceCanvas.width;
+      const srcH = cropSourceCanvas.height;
+
+      const scale = Math.min(maxW / srcW, maxH / srcH);
+      const dispW = Math.round(srcW * scale);
+      const dispH = Math.round(srcH * scale);
+
+      canvas.width = dispW;
+      canvas.height = dispH;
+      const ctx = canvas.getContext('2d');
+
+      ctx.drawImage(cropSourceCanvas, 0, 0, dispW, dispH);
+
+      const rx = Math.round(cropRect.x * dispW);
+      const ry = Math.round(cropRect.y * dispH);
+      const rw = Math.round(cropRect.w * dispW);
+      const rh = Math.round(cropRect.h * dispH);
+
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.62)';
+      ctx.fillRect(0, 0, dispW, ry);
+      ctx.fillRect(0, ry + rh, dispW, dispH - (ry + rh));
+      ctx.fillRect(0, ry, rx, rh);
+      ctx.fillRect(rx + rw, ry, dispW - (rx + rw), rh);
+
+      ctx.strokeStyle = '#6366f1';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(rx, ry, rw, rh);
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(rx + rw / 3, ry); ctx.lineTo(rx + rw / 3, ry + rh);
+      ctx.moveTo(rx + (rw * 2) / 3, ry); ctx.lineTo(rx + (rw * 2) / 3, ry + rh);
+      ctx.moveTo(rx, ry + rh / 3); ctx.lineTo(rx + rw, ry + rh / 3);
+      ctx.moveTo(rx, ry + (rh * 2) / 3); ctx.lineTo(rx + rw, ry + (rh * 2) / 3);
+      ctx.stroke();
+
+      const handleRadius = 11;
+      const corners = [
+        { x: rx, y: ry },
+        { x: rx + rw, y: ry },
+        { x: rx, y: ry + rh },
+        { x: rx + rw, y: ry + rh }
+      ];
+      corners.forEach(pt => {
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#4f46e5';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, handleRadius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      });
+    }
+
+    function setupCropCanvasEvents() {
+      const canvas = document.getElementById('crop-canvas');
+      if (!canvas) return;
+
+      const getPointerPos = (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return {
+          x: (clientX - rect.left) / rect.width,
+          y: (clientY - rect.top) / rect.height
+        };
+      };
+
+      const onDown = (e) => {
+        const pos = getPointerPos(e);
+        const hitThresh = 0.08;
+        const { x, y, w, h } = cropRect;
+
+        if (Math.hypot(pos.x - x, pos.y - y) < hitThresh) activeDragHandle = 'nw';
+        else if (Math.hypot(pos.x - (x + w), pos.y - y) < hitThresh) activeDragHandle = 'ne';
+        else if (Math.hypot(pos.x - x, pos.y - (y + h)) < hitThresh) activeDragHandle = 'sw';
+        else if (Math.hypot(pos.x - (x + w), pos.y - (y + h)) < hitThresh) activeDragHandle = 'se';
+        else if (pos.x >= x && pos.x <= x + w && pos.y >= y && pos.y <= y + h) activeDragHandle = 'move';
+        else activeDragHandle = null;
+
+        if (activeDragHandle) {
+          e.preventDefault();
+          dragStartMouse = pos;
+          dragStartRect = { ...cropRect };
+        }
+      };
+
+      const onMove = (e) => {
+        if (!activeDragHandle) return;
+        e.preventDefault();
+        const pos = getPointerPos(e);
+        const dx = pos.x - dragStartMouse.x;
+        const dy = pos.y - dragStartMouse.y;
+        const minSize = 0.12;
+
+        let { x, y, w, h } = dragStartRect;
+
+        if (activeDragHandle === 'move') {
+          x = Math.max(0, Math.min(1 - w, x + dx));
+          y = Math.max(0, Math.min(1 - h, y + dy));
+        } else if (activeDragHandle === 'nw') {
+          const newX = Math.max(0, Math.min(x + w - minSize, x + dx));
+          const newY = Math.max(0, Math.min(y + h - minSize, y + dy));
+          w = w + (x - newX);
+          h = h + (y - newY);
+          x = newX;
+          y = newY;
+        } else if (activeDragHandle === 'ne') {
+          const newRight = Math.min(1, Math.max(x + minSize, x + w + dx));
+          const newY = Math.max(0, Math.min(y + h - minSize, y + dy));
+          w = newRight - x;
+          h = h + (y - newY);
+          y = newY;
+        } else if (activeDragHandle === 'sw') {
+          const newX = Math.max(0, Math.min(x + w - minSize, x + dx));
+          const newBottom = Math.min(1, Math.max(y + minSize, y + h + dy));
+          w = w + (x - newX);
+          h = newBottom - y;
+          x = newX;
+        } else if (activeDragHandle === 'se') {
+          const newRight = Math.min(1, Math.max(x + minSize, x + w + dx));
+          const newBottom = Math.min(1, Math.max(y + minSize, y + h + dy));
+          w = newRight - x;
+          h = newBottom - y;
+        }
+
+        cropRect = { x, y, w, h };
+        renderCropWorkspaceCanvas();
+      };
+
+      const onUp = () => {
+        activeDragHandle = null;
+      };
+
+      canvas.addEventListener('mousedown', onDown);
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onUp);
+
+      canvas.addEventListener('touchstart', onDown, { passive: false });
+      window.addEventListener('touchmove', onMove, { passive: false });
+      window.addEventListener('touchend', onUp);
+      window.addEventListener('resize', () => {
+        if (!document.getElementById('crop-modal').classList.contains('hidden')) {
+          renderCropWorkspaceCanvas();
+        }
+      });
+    }
+
+    window.confirmCropAndExtract = async function(mode) {
+      if (!ensureApiKeyOrPrompt()) return;
+
+      const srcW = cropSourceCanvas.width;
+      const srcH = cropSourceCanvas.height;
+      const sx = Math.round(cropRect.x * srcW);
+      const sy = Math.round(cropRect.y * srcH);
+      const sw = Math.max(20, Math.round(cropRect.w * srcW));
+      const sh = Math.max(20, Math.round(cropRect.h * srcH));
+
+      const outCanvas = document.createElement('canvas');
+      outCanvas.width = sw;
+      outCanvas.height = sh;
+      const oCtx = outCanvas.getContext('2d');
+      oCtx.drawImage(cropSourceCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
+
+      const croppedDataUrl = outCanvas.toDataURL('image/jpeg', 0.9);
+      const base64 = croppedDataUrl.split(',')[1];
+
+      closeCropModal();
+      await runOcrPipelineFromBase64(base64, 'image/jpeg', croppedDataUrl, mode);
+    };
+
+    async function runOcrPipelineFromBase64(base64, mimeType, previewUrl, mode) {
+      const statusBox = document.getElementById('ocr-status-box');
+      const thumbEl = document.getElementById('ocr-preview-thumb');
+      const loadingEl = document.getElementById('ocr-loading-indicator');
+      const resultMsgEl = document.getElementById('ocr-result-msg');
+
+      statusBox.classList.remove('hidden');
+      loadingEl.classList.remove('hidden');
+      resultMsgEl.classList.add('hidden');
+      thumbEl.src = previewUrl;
+      closeOxPreview();
+
+      try {
+        const data = await extractFromImageWithGemini(base64, mimeType, mode);
+        loadingEl.classList.add('hidden');
+        resultMsgEl.classList.remove('hidden');
+
+        if (mode === 'ox' && Array.isArray(data?.oxCards) && data.oxCards.length > 0) {
+          oxDraftCards = data.oxCards.map(item => ({
+            checked: true,
+            front: item.front || '',
+            back: item.back || ''
+          }));
+          renderOxPreviewList();
+          showToast(`${oxDraftCards.length}개의 OX 지문 카드로 분리되었습니다!`, 'success');
+        } else if (data && (data.front || data.back)) {
+          document.getElementById('card-front-input').value = data.front || '';
+          document.getElementById('card-back-input').value = data.back || '';
+          showToast('원문 텍스트 추출 완료! 내용을 확인 후 저장하세요.', 'success');
+        } else {
+          throw new Error('추출된 텍스트가 비어 있습니다.');
+        }
+      } catch (err) {
+        console.error('OCR Error:', err);
+        loadingEl.classList.add('hidden');
+        showToast(err.message || '사진 텍스트 변환 중 오류가 발생했습니다. 다시 시도해 주세요.', 'error');
+      }
+    }
+
+    async function callGeminiWithBackoff(payload) {
+      const apiKey = getGeminiApiKey();
+      if (!apiKey) {
+        throw new Error('Gemini API 키가 없습니다. 상단 [API 설정]에서 키를 입력해 주세요.');
+      }
+
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+      let delay = 1000;
+      for (let attempt = 0; attempt < 4; attempt++) {
+        try {
+          const response = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+
+          if (!response.ok) {
+            // Do not retry non-transient client errors (invalid key, bad request)
+            if (response.status === 400 || response.status === 401 || response.status === 403) {
+              throw new Error('Gemini API 키가 올바르지 않거나 권한이 없습니다. [API 설정]에서 키를 확인해 주세요.');
+            }
+            if (response.status === 404) {
+              throw new Error('요청한 Gemini 모델을 찾을 수 없습니다.');
+            }
+            const err = new Error(`API 오류 (HTTP ${response.status})`);
+            err.retryable = response.status === 429 || response.status >= 500;
+            throw err;
+          }
+
+          const result = await response.json();
+          const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!rawText) {
+            const err = new Error('AI 응답이 비어 있습니다.');
+            err.retryable = true;
+            throw err;
+          }
+          return rawText;
+        } catch (err) {
+          const canRetry = err.retryable !== false && !(err instanceof TypeError && attempt === 3);
+          if (!canRetry || attempt === 3) {
+            throw err;
+          }
+          await new Promise(r => setTimeout(r, delay));
+          delay *= 2;
+        }
+      }
+      return null;
+    }
+
+    async function extractFromImageWithGemini(base64Data, mimeType, mode) {
+      const commonRule = `중요: 사진이 회전되어 있더라도 글자의 정방향을 스스로 파악해 누락 없이 정확히 읽으세요. 한자(甲, 乙, 丙, 丁 등)와 기호(ㄱ, ㄴ, ㄷ, ①~⑤)도 정확히 인식하세요.`;
+
+      let prompt = '';
+      let responseSchema = null;
+
+      if (mode === 'ox') {
+        prompt = `${commonRule}
+당신은 공인중개사 1·2차 수험생을 돕는 전문 조교입니다.
+잘라낸 사진 속 객관식 문제의 박스 지문(ㄱ, ㄴ, ㄷ 등) 또는 선택지(①~⑤) 지문들을 각각의 독립된 OX 플래시카드 여러 장으로 분리해 주세요.
+- 각 카드의 "front": 지문 원문과 OX 판단 질문 (사례 전제가 있으면 함께 포함)
+- 각 카드의 "back": "O" 또는 "X" 판정과 함께 공인중개사 법조문·판례 기준의 핵심 해설`;
+
+        responseSchema = {
+          type: "OBJECT",
+          properties: {
+            oxCards: {
+              type: "ARRAY",
+              items: {
+                type: "OBJECT",
+                properties: {
+                  front: { type: "STRING" },
+                  back: { type: "STRING" }
+                },
+                required: ["front", "back"]
+              }
+            }
+          },
+          required: ["oxCards"]
+        };
+      } else {
+        prompt = `${commonRule}
+당신은 공인중개사 1·2차 수험생을 돕는 전문 조교입니다.
+잘라낸 사진 속 문제와 지문을 누락 없이 추출해 주세요.
+- "front": 문제 번호, 문제 본문, 박스 지문(ㄱ, ㄴ, ㄷ 등), 선택지(①~⑤)를 생략하지 않고 줄바꿈을 살려 원문 그대로 담아 작성
+- "back": 정답 번호와 각 지문(ㄱ, ㄴ, ㄷ 또는 ①~⑤)별 O/X 판단 및 핵심 판례·조문 해설을 정리하여 작성`;
+
+        responseSchema = {
+          type: "OBJECT",
+          properties: {
+            front: { type: "STRING" },
+            back: { type: "STRING" }
+          },
+          required: ["front", "back"]
+        };
+      }
+
+      const payload = {
+        contents: [
+          {
+            role: "user",
+            parts: [
+              { text: prompt },
+              { inlineData: { mimeType, data: base64Data } }
+            ]
+          }
+        ],
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema
+        }
+      };
+
+      const raw = await callGeminiWithBackoff(payload);
+      return raw ? JSON.parse(raw) : null;
+    }
+
+    // =========================================================================
+    // 7-B. AI AUTO ANSWER & EXPLANATION GENERATOR FROM FRONT TEXT
+    // =========================================================================
+    window.generateAnswerForFrontText = async function() {
+      if (!ensureApiKeyOrPrompt()) return;
+
+      const frontText = document.getElementById('card-front-input').value.trim();
+      if (!frontText) {
+        showToast('먼저 앞면(문제) 칸에 문제나 질문을 입력해 주세요.', 'warning');
+        return;
+      }
+
+      const selectedTabId = document.getElementById('card-tab-select').value;
+      const subjectName = tabs.find(t => t.id === selectedTabId)?.name || '공인중개사';
+
+      const btn = document.getElementById('ai-gen-back-btn');
+      const btnText = document.getElementById('ai-gen-back-btn-text');
+      const originalLabel = btnText.textContent;
+
+      btn.disabled = true;
+      btnText.textContent = 'AI가 정답과 판례·조문 해설을 생성 중...';
+
+      try {
+        const prompt = `당신은 대한민국 공인중개사 시험(${subjectName}) 전문 강사입니다.
+사용자가 암기 카드 앞면에 적은 아래 문제/질문을 읽고, 뒷면에 들어갈 **정확한 정답과 수험용 핵심 해설**을 작성해 주세요.
+
+[작성 규칙]
+1. 객관식(①~⑤ 또는 ㄱ, ㄴ, ㄷ 보기)인 경우 맨 첫 줄에 **정답 번호**를 명확히 적고, 각 보기별로 왜 O인지 X인지 법조문과 대법원 판례를 근거로 간결하게 설명하세요.
+2. 단답형/서술형 질문인 경우 핵심 키워드, 숫자·기간, 예외 규정을 깔끔하게 정리하세요.
+3. 불필요한 인사말 없이 바로 정답과 해설 본문만 출력하세요.
+
+[앞면 문제 내용]
+${frontText}`;
+
+        const payload = {
+          contents: [{ role: "user", parts: [{ text: prompt }] }]
+        };
+
+        const answerText = await callGeminiWithBackoff(payload);
+        if (answerText) {
+          document.getElementById('card-back-input').value = answerText.trim();
+          showToast('뒷면 정답·해설이 자동으로 채워졌습니다! 확인 후 저장하세요.', 'success');
+        } else {
+          throw new Error('응답이 비어 있습니다.');
+        }
+      } catch (err) {
+        console.error('AI Answer Gen Error:', err);
+        showToast(err.message || '정답·해설 생성에 실패했습니다. 잠시 후 다시 시도해 주세요.', 'error');
+      } finally {
+        btn.disabled = false;
+        btnText.textContent = originalLabel;
+      }
+    };
+
+    function renderOxPreviewList() {
+      const boxEl = document.getElementById('ox-preview-box');
+      const listEl = document.getElementById('ox-preview-list');
+      if (!oxDraftCards.length) {
+        boxEl.classList.add('hidden');
+        return;
+      }
+
+      boxEl.classList.remove('hidden');
+      listEl.innerHTML = oxDraftCards.map((item, idx) => `
+        <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/60 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer">
+              <input type="checkbox" ${item.checked ? 'checked' : ''} onchange="toggleOxDraftCheck(${idx}, this.checked)" class="rounded text-indigo-600 focus:ring-indigo-500" />
+              <span>OX 카드 #${idx + 1}</span>
+            </label>
+          </div>
+          <textarea rows="2" oninput="updateOxDraftText(${idx}, 'front', this.value)" class="w-full p-2 rounded-lg border border-slate-200 bg-white text-xs font-semibold">${escapeHTML(item.front)}</textarea>
+          <textarea rows="2" oninput="updateOxDraftText(${idx}, 'back', this.value)" class="w-full p-2 rounded-lg border border-slate-200 bg-white text-xs text-slate-700">${escapeHTML(item.back)}</textarea>
+        </div>
+      `).join('');
+    }
+
+    window.toggleOxDraftCheck = function(idx, checked) {
+      if (oxDraftCards[idx]) oxDraftCards[idx].checked = checked;
+    };
+
+    window.updateOxDraftText = function(idx, field, val) {
+      if (oxDraftCards[idx]) oxDraftCards[idx][field] = val;
+    };
+
+    window.closeOxPreview = function() {
+      oxDraftCards = [];
+      document.getElementById('ox-preview-box').classList.add('hidden');
+      document.getElementById('ox-preview-list').innerHTML = '';
+    };
+
+    window.saveSelectedOxCards = async function() {
+      const selected = oxDraftCards.filter(d => d.checked && d.front.trim() && d.back.trim());
+      if (selected.length === 0) {
+        showToast('저장할 OX 카드를 1장 이상 선택해 주세요.', 'warning');
+        return;
+      }
+
+      const targetTabId = document.getElementById('card-tab-select').value || tabs[0]?.id || 'tab_default';
+      const today = getTodayStr();
+      const baseTs = Date.now();
+
+      const newItems = selected.map((item, i) => ({
+        id: 'card_' + baseTs + '_ox_' + i + '_' + Math.random().toString(36).slice(2, 5),
+        data: {
+          tabId: targetTabId,
+          front: item.front.trim(),
+          back: item.back.trim(),
+          box: 1,
+          nextReviewDate: today,
+          missedDate: null,
+          createdAt: baseTs + i
+        }
+      }));
+
+      if (isCloudSyncActive()) {
+        for (let i = 0; i < newItems.length; i += 450) {
+          const batch = writeBatch(db);
+          newItems.slice(i, i + 450).forEach(entry => {
+            batch.set(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'cards', entry.id), entry.data);
+          });
+          await batch.commit();
+        }
+      } else {
+        for (let i = newItems.length - 1; i >= 0; i--) {
+          cards.unshift({ id: newItems[i].id, ...newItems[i].data });
+        }
+        saveLocalUserData();
+      }
+
+      closeOxPreview();
+      document.getElementById('ocr-status-box').classList.add('hidden');
+      renderAllUI();
+      showToast(`${selected.length}장의 OX 암기 카드가 저장되었습니다!`, 'success');
+    };
+
+    // =========================================================================
+    // 8. CARD CRUD
+    // =========================================================================
+    window.saveCard = async function() {
+      const front = document.getElementById('card-front-input').value.trim();
+      const back = document.getElementById('card-back-input').value.trim();
+      const selectedTabId = document.getElementById('card-tab-select').value;
+      const editingId = document.getElementById('editing-card-id').value;
+
+      if (!front || !back) {
+        showToast('앞면(문제)과 뒷면(정답/해설)을 모두 입력해 주세요.', 'warning');
+        return;
+      }
+
+      const targetTabId = selectedTabId || tabs[0]?.id || 'tab_default';
+      const today = getTodayStr();
+
+      if (editingId) {
+        if (isCloudSyncActive()) {
+          await updateDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'cards', editingId), {
+            tabId: targetTabId,
+            front,
+            back
+          });
+        } else {
+          const idx = cards.findIndex(c => c.id === editingId);
+          if (idx > -1) {
+            cards[idx].tabId = targetTabId;
+            cards[idx].front = front;
+            cards[idx].back = back;
+          }
+          saveLocalUserData();
+        }
+        showToast('카드가 수정되었습니다.', 'success');
+      } else {
+        const newId = 'card_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+        const newCardData = {
+          tabId: targetTabId,
+          front,
+          back,
+          box: 1,
+          nextReviewDate: today,
+          missedDate: null,
+          createdAt: Date.now()
+        };
+
+        if (isCloudSyncActive()) {
+          await setDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'cards', newId), newCardData);
+        } else {
+          cards.unshift({ id: newId, ...newCardData });
+          saveLocalUserData();
+        }
+        showToast('새 카드가 저장되었습니다! (1일차 박스)', 'success');
+      }
+
+      resetCardForm();
+      renderAllUI();
+    };
+
+    window.editCard = function(cardId) {
+      const card = cards.find(c => c.id === cardId);
+      if (!card) return;
+
+      switchSubView('add');
+      document.getElementById('editing-card-id').value = card.id;
+      const selectEl = document.getElementById('card-tab-select');
+      if (tabs.some(t => t.id === card.tabId)) {
+        selectEl.value = card.tabId;
+      }
+      document.getElementById('card-front-input').value = card.front;
+      document.getElementById('card-back-input').value = card.back;
+      document.getElementById('card-form-title').textContent = '암기 카드 수정하기';
+      document.getElementById('save-card-btn-text').textContent = '수정 내용 저장';
+      document.getElementById('cancel-edit-btn').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.resetCardForm = function() {
+      document.getElementById('editing-card-id').value = '';
+      document.getElementById('card-front-input').value = '';
+      document.getElementById('card-back-input').value = '';
+      document.getElementById('card-form-title').textContent = '새 암기 카드 만들기';
+      document.getElementById('save-card-btn-text').textContent = '암기장에 저장하기 (1일차 박스)';
+      document.getElementById('cancel-edit-btn').classList.add('hidden');
+      document.getElementById('ocr-status-box').classList.add('hidden');
+      closeOxPreview();
+    };
+
+    window.deleteCard = async function(cardId) {
+      const ok = await openCustomModal({
+        title: '카드 삭제',
+        message: '이 암기 카드를 삭제하시겠습니까?',
+        confirmText: '삭제',
+        isDanger: true
+      });
+      if (!ok) return;
+
+      selectedCardIds.delete(cardId);
+      if (isCloudSyncActive()) {
+        await deleteDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'cards', cardId));
+      } else {
+        cards = cards.filter(c => c.id !== cardId);
+        saveLocalUserData();
+        renderAllUI();
+      }
+      showToast('카드가 삭제되었습니다.', 'info');
+    };
+
+    // =========================================================================
+    // 9. LEITNER REVIEW ENGINE (1 -> 3 -> 7 -> 15 -> 30일 -> 완료 + 당일 재복습)
+    // =========================================================================
+    function getFilteredCards() {
+      if (activeTabId === 'ALL') return cards;
+      return cards.filter(c => c.tabId === activeTabId);
+    }
+
+    function getDueCardsForActiveTab() {
+      const today = getTodayStr();
+      return getFilteredCards().filter(c => (c.box || 1) < 6 && (c.nextReviewDate <= today));
+    }
+
+    window.handleStudyNavClick = function() {
+      if (isPracticeAllMode && studyQueue.length > 0 && practiceTabId === activeTabId) {
+        switchSubView('study');
+        renderCurrentStudyCard(false);
+      } else {
+        startStudySession(true);
+      }
+    };
+
+    window.startStudySession = function(silentIfEmpty = false) {
+      isPracticeAllMode = false;
+      practiceTabId = null;
+      const today = getTodayStr();
+      const dueCards = getDueCardsForActiveTab();
+
+      const normalDue = dueCards.filter(c => !isMissedOnDate(c, today));
+      const missedDue = dueCards.filter(c => isMissedOnDate(c, today));
+      studyQueue = [...normalDue, ...missedDue].map(c => ({ ...c }));
+
+      initialQueueTotal = studyQueue.length;
+      completedInSessionCount = 0;
+      switchSubView('study');
+      renderCurrentStudyCard(false);
+
+      if (studyQueue.length === 0 && !silentIfEmpty) {
+        showToast('오늘 복습할 예정 카드가 없습니다!', 'info');
+      }
+    };
+
+    window.startPracticeAllMode = function() {
+      const filtered = getFilteredCards();
+      if (filtered.length === 0) {
+        showToast('먼저 암기 카드를 등록해 주세요.', 'warning');
+        return;
+      }
+      isPracticeAllMode = true;
+      practiceTabId = activeTabId;
+      studyQueue = filtered.map(c => ({ ...c }));
+      initialQueueTotal = studyQueue.length;
+      completedInSessionCount = 0;
+      switchSubView('study');
+      renderCurrentStudyCard(false);
+      showToast('전체 자율 연습 모드를 시작합니다.', 'info');
+    };
+
+    window.flipFlashcard = function() {
+      if (studyQueue.length === 0) return;
+      isCardFlipped = !isCardFlipped;
+      const inner = document.getElementById('flashcard-inner');
+      const revealBtn = document.getElementById('reveal-answer-btn');
+      const gradeRow = document.getElementById('grade-buttons-row');
+
+      const frontScroll = document.getElementById('study-front-scroll');
+      const backScroll = document.getElementById('study-back-scroll');
+      if (frontScroll) frontScroll.scrollTop = 0;
+      if (backScroll) backScroll.scrollTop = 0;
+
+      if (isCardFlipped) {
+        inner.classList.add('rotate-y-180');
+        revealBtn.classList.add('hidden');
+        gradeRow.classList.remove('hidden');
+        gradeRow.classList.add('grid');
+      } else {
+        inner.classList.remove('rotate-y-180');
+        revealBtn.classList.remove('hidden');
+        gradeRow.classList.add('hidden');
+        gradeRow.classList.remove('grid');
+      }
+    };
+
+    function renderCurrentStudyCard(animateSwap = false) {
+      const activeContainer = document.getElementById('study-active-container');
+      const emptyContainer = document.getElementById('study-empty-container');
+
+      if (studyQueue.length === 0) {
+        activeContainer.classList.add('hidden');
+        emptyContainer.classList.remove('hidden');
+        return;
+      }
+
+      activeContainer.classList.remove('hidden');
+      emptyContainer.classList.add('hidden');
+
+      isCardFlipped = false;
+      const inner = document.getElementById('flashcard-inner');
+
+      if (animateSwap) {
+        // Instantly reset to front face (0deg) with transition disabled so the next card's back never flashes
+        inner.style.transition = 'none';
+        inner.classList.remove('rotate-y-180', 'animate-card-swap');
+        void inner.offsetWidth;
+        inner.style.transition = '';
+      } else {
+        inner.classList.remove('rotate-y-180', 'animate-card-swap');
+      }
+
+      document.getElementById('reveal-answer-btn').classList.remove('hidden');
+      document.getElementById('grade-buttons-row').classList.add('hidden');
+      document.getElementById('grade-buttons-row').classList.remove('grid');
+
+      const frontScroll = document.getElementById('study-front-scroll');
+      const backScroll = document.getElementById('study-back-scroll');
+      if (frontScroll) frontScroll.scrollTop = 0;
+      if (backScroll) backScroll.scrollTop = 0;
+
+      const today = getTodayStr();
+      const currentCard = studyQueue[0];
+      const tabObj = tabs.find(t => t.id === currentCard.tabId);
+      const boxMeta = LEITNER_BOXES.find(b => b.box === (currentCard.box || 1)) || LEITNER_BOXES[0];
+      const missedTodayFlag = isMissedOnDate(currentCard, today);
+
+      document.getElementById('study-session-label').textContent = isPracticeAllMode
+        ? '전체 자율 연습 모드'
+        : '오늘의 라이트너 복습';
+      document.getElementById('study-progress-text').textContent = `남은 카드: ${studyQueue.length}장`;
+
+      const totalDenominator = Math.max(initialQueueTotal, completedInSessionCount + studyQueue.length);
+      const pct = totalDenominator > 0 ? Math.round((completedInSessionCount / totalDenominator) * 100) : 0;
+      document.getElementById('study-progress-bar').style.width = `${pct}%`;
+
+      document.getElementById('study-card-tab-badge').textContent = tabObj ? tabObj.name : '미분류';
+      document.getElementById('study-card-box-badge').textContent = `Box ${currentCard.box || 1} (${boxMeta.label})`;
+
+      const retryBadge = document.getElementById('study-card-retry-badge');
+      const passSubtext = document.getElementById('pass-btn-subtext');
+      const nextInfo = document.getElementById('study-card-next-info');
+
+      if (isPracticeAllMode) {
+        retryBadge.classList.add('hidden');
+        passSubtext.textContent = '다음 카드로 넘어가기';
+        nextInfo.textContent = '자율 연습 중';
+      } else if (missedTodayFlag) {
+        retryBadge.classList.remove('hidden');
+        passSubtext.textContent = '내일 Box 1(1일 뒤)로 예약';
+        nextInfo.textContent = '당일 재확인 성공 → 내일 Box 1 리셋';
+      } else {
+        retryBadge.classList.add('hidden');
+        const nextBox = Math.min((currentCard.box || 1) + 1, 6);
+        const nextMeta = LEITNER_BOXES.find(b => b.box === nextBox);
+        if (nextBox === 6) {
+          passSubtext.textContent = '30일 통과! 완전 암기';
+          nextInfo.textContent = '성공 시 완전 암기';
+        } else {
+          passSubtext.textContent = `Box ${nextBox}(${nextMeta.label})로 이동`;
+          nextInfo.textContent = `성공 시 ${nextMeta.intervalDays}일 뒤 복습`;
+        }
+      }
+
+      const frontEl = document.getElementById('study-card-front-text');
+      const backEl = document.getElementById('study-card-back-text');
+      frontEl.textContent = currentCard.front;
+      backEl.textContent = currentCard.back;
+
+      if (currentCard.front.length > 130) {
+        frontEl.className = 'text-[14.5px] sm:text-[16.5px] font-semibold text-slate-900 whitespace-pre-line leading-relaxed text-left break-keep';
+      } else {
+        frontEl.className = 'text-[17px] sm:text-[20px] font-bold text-slate-900 whitespace-pre-line leading-relaxed text-left sm:text-center my-auto break-keep';
+      }
+
+      if (currentCard.back.length > 140) {
+        backEl.className = 'text-[14px] sm:text-[16px] font-medium text-slate-900 whitespace-pre-line leading-relaxed text-left break-keep';
+      } else {
+        backEl.className = 'text-[16px] sm:text-[19px] font-bold text-slate-900 whitespace-pre-line leading-relaxed text-left sm:text-center my-auto break-keep';
+      }
+
+      if (animateSwap) {
+        inner.classList.add('animate-card-swap');
+      }
+
+      lucide.createIcons();
+    }
+
+    window.gradeCurrentCard = async function(isRemembered) {
+      if (isGradingCard || studyQueue.length === 0) return;
+      isGradingCard = true;
+
+      try {
+        const card = studyQueue.shift();
+
+        if (isPracticeAllMode) {
+          if (!isRemembered) {
+            studyQueue.push(card);
+          } else {
+            completedInSessionCount++;
+          }
+          renderCurrentStudyCard(true);
+          return;
+        }
+
+        const today = getTodayStr();
+        const tomorrow = addDaysStr(today, 1);
+
+        if (isRemembered) {
+          completedInSessionCount++;
+          let updatedFields = {};
+
+          if (isMissedOnDate(card, today)) {
+            updatedFields = {
+              box: 1,
+              nextReviewDate: tomorrow,
+              missedDate: null,
+              missedToday: false
+            };
+            showToast('오늘 재확인 완료! 내일 Box 1(1일차)부터 다시 시작합니다.', 'success');
+          } else {
+            const nextBox = Math.min((card.box || 1) + 1, 6);
+            const nextMeta = LEITNER_BOXES.find(b => b.box === nextBox);
+            const nextDate = nextMeta && nextMeta.intervalDays
+              ? addDaysStr(today, nextMeta.intervalDays)
+              : '9999-12-31';
+
+            updatedFields = {
+              box: nextBox,
+              nextReviewDate: nextDate,
+              missedDate: null,
+              missedToday: false
+            };
+
+            if (nextBox === 6) {
+              showToast('30일 주기까지 통과해 완전 암기 처리되었습니다!', 'success');
+            } else {
+              showToast(`외웠음! ${nextMeta.intervalDays}일 뒤(${nextMeta.label}) 복습 예정입니다.`, 'success');
+            }
+          }
+
+          await persistCardProgress(card.id, updatedFields);
+        } else {
+          const updatedFields = {
+            box: 1,
+            nextReviewDate: today,
+            missedDate: today,
+            missedToday: false
+          };
+          const updatedCard = {
+            ...card,
+            ...updatedFields
+          };
+          studyQueue.push(updatedCard);
+
+          await persistCardProgress(card.id, updatedFields);
+
+          showToast('오늘 학습 대기열 맨 뒤로 이동했습니다. 오늘 재확인 후 내일 1일차로 진행됩니다.', 'warning');
+        }
+
+        renderCurrentStudyCard(true);
+      } finally {
+        isGradingCard = false;
+      }
+    };
+
+    async function persistCardProgress(cardId, fields) {
+      const localIdx = cards.findIndex(c => c.id === cardId);
+      if (localIdx > -1) {
+        cards[localIdx] = { ...cards[localIdx], ...fields };
+      }
+
+      if (isCloudSyncActive()) {
+        await updateDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'cards', cardId), fields);
+      } else {
+        saveLocalUserData();
+      }
+      updateDashboardStats();
+    }
+
+    // =========================================================================
+    // 10. A4 12-DIVISION (3x4 GRID) PRINTABLE PNG IMAGE GENERATOR
+    // =========================================================================
+    function getVisibleListCards() {
+      const query = (document.getElementById('search-cards-input')?.value || '').toLowerCase();
+      const boxFilter = document.getElementById('filter-box-select')?.value || 'all';
+      const today = getTodayStr();
+
+      let list = getFilteredCards();
+
+      if (boxFilter === 'due') {
+        list = list.filter(c => (c.box || 1) < 6 && c.nextReviewDate <= today);
+      } else if (boxFilter !== 'all') {
+        const numBox = Number(boxFilter);
+        list = list.filter(c => (c.box || 1) === numBox);
+      }
+
+      if (query) {
+        list = list.filter(c =>
+          c.front.toLowerCase().includes(query) || c.back.toLowerCase().includes(query)
+        );
+      }
+      return list;
+    }
+
+    window.toggleCardSelection = function(cardId, checked) {
+      if (checked) {
+        selectedCardIds.add(cardId);
+      } else {
+        selectedCardIds.delete(cardId);
+      }
+      updateSelectionToolbarUI();
+    };
+
+    window.toggleSelectAllVisible = function(checked) {
+      const visible = getVisibleListCards();
+      visible.forEach(c => {
+        if (checked) selectedCardIds.add(c.id);
+        else selectedCardIds.delete(c.id);
+      });
+      renderCardList();
+    };
+
+    function updateSelectionToolbarUI() {
+      const badgeEl = document.getElementById('selected-cards-badge');
+      const selectAllCb = document.getElementById('select-all-visible-checkbox');
+      if (badgeEl) {
+        badgeEl.textContent = `${selectedCardIds.size}장 선택됨`;
+      }
+      if (selectAllCb) {
+        const visible = getVisibleListCards();
+        selectAllCb.checked = visible.length > 0 && visible.every(c => selectedCardIds.has(c.id));
+      }
+    }
+
+    window.openPrintModal = function() {
+      const selectedCards = cards.filter(c => selectedCardIds.has(c.id));
+      if (selectedCards.length === 0) {
+        showToast('인쇄할 카드를 먼저 체크박스로 선택해 주세요.', 'warning');
+        return;
+      }
+
+      document.getElementById('print-selected-count').textContent = selectedCards.length;
+      const modal = document.getElementById('print-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setPrintLayoutMode(printLayoutMode);
+      lucide.createIcons();
+    };
+
+    window.closePrintModal = function() {
+      const modal = document.getElementById('print-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    };
+
+    window.setPrintLayoutMode = function(mode) {
+      printLayoutMode = mode;
+      const modes = ['questions', 'answers', 'both'];
+      modes.forEach(m => {
+        const btn = document.getElementById(`print-opt-${m}`);
+        if (!btn) return;
+        if (m === mode) {
+          btn.className = 'p-3 rounded-2xl border-2 border-indigo-600 bg-indigo-50/70 text-left transition';
+        } else {
+          btn.className = 'p-3 rounded-2xl border-2 border-slate-200 bg-white hover:border-indigo-300 text-left transition';
+        }
+      });
+
+      const duplexBox = document.getElementById('duplex-mirror-option-box');
+      if (duplexBox) {
+        if (mode === 'answers') duplexBox.classList.remove('hidden');
+        else duplexBox.classList.add('hidden');
+      }
+
+      renderPrintPagesPreview();
+    };
+
+    function wrapCanvasText(ctx, text, maxWidth) {
+      const paragraphs = String(text ?? '').split('\n');
+      const lines = [];
+
+      for (const para of paragraphs) {
+        if (para === '') {
+          lines.push('');
+          continue;
+        }
+        let currentLine = '';
+        for (let i = 0; i < para.length; i++) {
+          const ch = para[i];
+          const testLine = currentLine + ch;
+          if (ctx.measureText(testLine).width > maxWidth && currentLine.length > 0) {
+            lines.push(currentLine);
+            currentLine = ch;
+          } else {
+            currentLine = testLine;
+          }
+        }
+        if (currentLine) lines.push(currentLine);
+      }
+      return lines;
+    }
+
+    function drawFittedTextInRect(ctx, text, x, y, w, h, { maxFont = 22, minFont = 12, bold = false, color = '#0f172a' }) {
+      let fontSize = maxFont;
+      let lines = [];
+      let lineHeight = Math.round(fontSize * 1.38);
+
+      while (fontSize >= minFont) {
+        ctx.font = `${bold ? 'bold' : '500'} ${fontSize}px "Noto Sans KR", sans-serif`;
+        lineHeight = Math.round(fontSize * 1.38);
+        lines = wrapCanvasText(ctx, text, w);
+        if (lines.length * lineHeight <= h) {
+          break;
+        }
+        fontSize -= 1;
+      }
+
+      const maxVisibleLines = Math.max(1, Math.floor(h / lineHeight));
+      const renderLines = lines.slice(0, maxVisibleLines);
+      if (lines.length > maxVisibleLines && renderLines.length > 0) {
+        const last = renderLines[renderLines.length - 1];
+        renderLines[renderLines.length - 1] = last.slice(0, Math.max(0, last.length - 2)) + '…';
+      }
+
+      ctx.fillStyle = color;
+      ctx.font = `${bold ? 'bold' : '500'} ${fontSize}px "Noto Sans KR", sans-serif`;
+      renderLines.forEach((line, idx) => {
+        ctx.fillText(line, x, y + fontSize + idx * lineHeight);
+      });
+    }
+
+    window.renderPrintPagesPreview = async function() {
+      if (document.fonts && document.fonts.ready) {
+        try { await document.fonts.ready; } catch (e) {}
+      }
+
+      const selectedCards = cards.filter(c => selectedCardIds.has(c.id));
+      const container = document.getElementById('print-pages-preview-container');
+      const totalSpan = document.getElementById('print-page-total');
+      const isDuplexMirror = printLayoutMode === 'answers' && document.getElementById('duplex-mirror-checkbox')?.checked;
+
+      // High-resolution A4 Portrait Canvas (1654 x 2339 px @ 200 DPI)
+      const PAGE_W = 1654;
+      const PAGE_H = 2339;
+      const MARGIN_X = 56;
+      const MARGIN_TOP = 95;
+      const MARGIN_BOTTOM = 56;
+
+      const COLS = 3;
+      const ROWS = 4;
+      const CARDS_PER_PAGE = COLS * ROWS; // 12 cells per A4 page
+
+      const GRID_W = PAGE_W - MARGIN_X * 2;
+      const GRID_H = PAGE_H - MARGIN_TOP - MARGIN_BOTTOM;
+      const CELL_W = GRID_W / COLS;
+      const CELL_H = GRID_H / ROWS;
+
+      const modeTitleMap = {
+        questions: 'A4 12등분 문제지 (시험지용)',
+        answers: isDuplexMirror ? 'A4 12등분 정답·해설지 (양면인쇄 좌우반전)' : 'A4 12등분 정답·해설지',
+        both: 'A4 12등분 문제·정답 통합 암기카드'
+      };
+
+      const activeTabObj = tabs.find(t => t.id === activeTabId);
+      const subjectHeader = activeTabId === 'ALL' ? '공인중개사 라이트너 암기장' : (activeTabObj?.name || '공인중개사 암기장');
+
+      const totalPages = Math.max(1, Math.ceil(selectedCards.length / CARDS_PER_PAGE));
+      const pages = [];
+
+      for (let p = 0; p < totalPages; p++) {
+        const canvas = document.createElement('canvas');
+        canvas.width = PAGE_W;
+        canvas.height = PAGE_H;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, PAGE_W, PAGE_H);
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 28px "Noto Sans KR", sans-serif';
+        ctx.fillText(`${subjectHeader} — ${modeTitleMap[printLayoutMode]}`, MARGIN_X, 58);
+
+        ctx.fillStyle = '#64748b';
+        ctx.font = 'bold 20px "Noto Sans KR", sans-serif';
+        const pageInfo = `${getTodayStr()} · ${p + 1} / ${totalPages} 페이지 (점선 절취선)`;
+        const infoW = ctx.measureText(pageInfo).width;
+        ctx.fillText(pageInfo, PAGE_W - MARGIN_X - infoW, 58);
+
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(MARGIN_X, MARGIN_TOP, GRID_W, GRID_H);
+
+        const pageSlice = selectedCards.slice(p * CARDS_PER_PAGE, (p + 1) * CARDS_PER_PAGE);
+
+        for (let slot = 0; slot < CARDS_PER_PAGE; slot++) {
+          const row = Math.floor(slot / COLS);
+          const rawCol = slot % COLS;
+          const col = isDuplexMirror ? (COLS - 1 - rawCol) : rawCol;
+
+          const cellX = MARGIN_X + col * CELL_W;
+          const cellY = MARGIN_TOP + row * CELL_H;
+          const pad = 20;
+
+          const card = pageSlice[slot];
+          if (!card) continue;
+
+          const globalIdx = p * CARDS_PER_PAGE + slot + 1;
+          const tabName = tabs.find(t => t.id === card.tabId)?.name || '';
+
+          ctx.fillStyle = printLayoutMode === 'answers' ? '#047857' : '#4338ca';
+          ctx.font = 'bold 18px "Noto Sans KR", sans-serif';
+          const badgeLabel = `#${globalIdx} · ${tabName}`;
+          ctx.fillText(badgeLabel, cellX + pad, cellY + pad + 16);
+
+          const bodyStartY = cellY + pad + 32;
+          const bodyAvailW = CELL_W - pad * 2;
+          const bodyAvailH = CELL_H - pad * 2 - 34;
+
+          if (printLayoutMode === 'questions') {
+            drawFittedTextInRect(ctx, card.front, cellX + pad, bodyStartY, bodyAvailW, bodyAvailH, {
+              maxFont: 23,
+              minFont: 12,
+              bold: true,
+              color: '#0f172a'
+            });
+          } else if (printLayoutMode === 'answers') {
+            drawFittedTextInRect(ctx, card.back, cellX + pad, bodyStartY, bodyAvailW, bodyAvailH, {
+              maxFont: 21,
+              minFont: 11,
+              bold: false,
+              color: '#1e293b'
+            });
+          } else {
+            const qHeight = Math.floor(bodyAvailH * 0.46);
+            const aHeight = bodyAvailH - qHeight - 16;
+
+            drawFittedTextInRect(ctx, `Q. ${card.front}`, cellX + pad, bodyStartY, bodyAvailW, qHeight, {
+              maxFont: 19,
+              minFont: 11,
+              bold: true,
+              color: '#0f172a'
+            });
+
+            const midY = bodyStartY + qHeight + 6;
+            ctx.save();
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(cellX + pad, midY);
+            ctx.lineTo(cellX + CELL_W - pad, midY);
+            ctx.stroke();
+            ctx.restore();
+
+            drawFittedTextInRect(ctx, `A. ${card.back}`, cellX + pad, midY + 8, bodyAvailW, aHeight, {
+              maxFont: 18,
+              minFont: 10,
+              bold: false,
+              color: '#334155'
+            });
+          }
+        }
+
+        ctx.save();
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([10, 8]);
+
+        for (let c = 1; c < COLS; c++) {
+          const lineX = MARGIN_X + c * CELL_W;
+          ctx.beginPath();
+          ctx.moveTo(lineX, MARGIN_TOP);
+          ctx.lineTo(lineX, MARGIN_TOP + GRID_H);
+          ctx.stroke();
+        }
+
+        for (let r = 1; r < ROWS; r++) {
+          const lineY = MARGIN_TOP + r * CELL_H;
+          ctx.beginPath();
+          ctx.moveTo(MARGIN_X, lineY);
+          ctx.lineTo(MARGIN_X + GRID_W, lineY);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        pages.push(canvas);
+      }
+
+      const modeSuffix = printLayoutMode === 'questions' ? '12등분_문제지' : (printLayoutMode === 'answers' ? '12등분_정답해설지' : '12등분_통합카드');
+      generatedPrintPages = pages.map((cvs, idx) => ({
+        dataUrl: cvs.toDataURL('image/png'),
+        filename: `라이트너_${modeSuffix}_${getTodayStr()}_P${idx + 1}.png`
+      }));
+
+      totalSpan.textContent = generatedPrintPages.length;
+      container.innerHTML = generatedPrintPages.map((pg, idx) => `
+        <div class="bg-white rounded-xl border border-slate-200 p-2.5 shadow-sm space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-700">페이지 ${idx + 1} / ${generatedPrintPages.length} (A4 3×4 12등분 규격)</span>
+            <button type="button" onclick="downloadSinglePrintPage(${idx})" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition flex items-center gap-1">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              <span>이 페이지 PNG 저장</span>
+            </button>
+          </div>
+          <img src="${pg.dataUrl}" alt="A4 12등분 인쇄 미리보기 ${idx + 1}" class="w-full h-auto rounded-lg border border-slate-200" />
+        </div>
+      `).join('');
+
+      lucide.createIcons();
+    };
+
+    window.downloadSinglePrintPage = function(idx) {
+      const page = generatedPrintPages[idx];
+      if (!page) return;
+      const link = document.createElement('a');
+      link.href = page.dataUrl;
+      link.download = page.filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      showToast(`${page.filename} 이미지가 저장되었습니다.`, 'success');
+    };
+
+    window.downloadAllGeneratedPrintPages = function() {
+      if (!generatedPrintPages.length) return;
+      generatedPrintPages.forEach((pg, idx) => {
+        setTimeout(() => {
+          downloadSinglePrintPage(idx);
+        }, idx * 250);
+      });
+    };
+
+    // =========================================================================
+    // 11. EXCEL (CSV) EXPORT & BULK IMPORT (RFC 4180 Multi-line Safe)
+    // =========================================================================
+    window.exportToExcelCSV = function() {
+      const targetCards = getFilteredCards();
+      if (targetCards.length === 0) {
+        showToast('내보낼 카드가 없습니다.', 'warning');
+        return;
+      }
+
+      const escapeCSV = (val) => {
+        const str = String(val ?? '').replace(/\r\n/g, '\n').replace(/"/g, '""');
+        return `"${str}"`;
+      };
+
+      const headers = ['과목탭', '박스단계', '다음복습일', '앞면_문제', '뒷면_정답해설'];
+      const rows = targetCards.map(c => {
+        const tabObj = tabs.find(t => t.id === c.tabId);
+        const boxMeta = LEITNER_BOXES.find(b => b.box === (c.box || 1)) || LEITNER_BOXES[0];
+        const nextDateDisplay = (c.box || 1) >= 6 ? '완전 암기' : c.nextReviewDate;
+        return [
+          escapeCSV(tabObj ? tabObj.name : '미분류'),
+          escapeCSV(`Box ${c.box || 1} (${boxMeta.label})`),
+          escapeCSV(nextDateDisplay),
+          escapeCSV(c.front),
+          escapeCSV(c.back)
+        ].join(',');
+      });
+
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+
+      const activeTabObj = tabs.find(t => t.id === activeTabId);
+      const filePrefix = activeTabId === 'ALL' ? '전체과목' : (activeTabObj?.name || '암기장');
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `라이트너암기장_${filePrefix}_${getTodayStr()}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      showToast(`엑셀(CSV) 파일로 ${targetCards.length}장의 카드를 다운로드했습니다!`, 'success');
+    };
+
+    window.openBulkImportModal = function() {
+      const targetTabId = activeTabId === 'ALL' ? (tabs[0]?.id || '') : activeTabId;
+      const tabObj = tabs.find(t => t.id === targetTabId);
+      document.getElementById('import-target-tab-name').textContent = tabObj ? tabObj.name : '기본 탭';
+      document.getElementById('bulk-import-textarea').value = '';
+      document.getElementById('import-modal').classList.remove('hidden');
+      document.getElementById('import-modal').classList.add('flex');
+      lucide.createIcons();
+    };
+
+    window.closeBulkImportModal = function() {
+      document.getElementById('import-modal').classList.add('hidden');
+      document.getElementById('import-modal').classList.remove('flex');
+    };
+
+    window.handleCSVFileSelect = function(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const result = String(e.target.result || '');
+        // Korean Windows Excel often saves CSV in EUC-KR/CP949, causing U+FFFD under UTF-8
+        if (result.includes('\uFFFD')) {
+          const fallbackReader = new FileReader();
+          fallbackReader.onload = (ev) => {
+            document.getElementById('bulk-import-textarea').value = String(ev.target.result || '').replace(/^\uFEFF/, '');
+            showToast('CSV 파일을 불러왔습니다(EUC-KR 자동 변환). [일괄 등록하기]를 눌러주세요.', 'info');
+          };
+          fallbackReader.readAsText(file, 'EUC-KR');
+          return;
+        }
+        document.getElementById('bulk-import-textarea').value = result.replace(/^\uFEFF/, '');
+        showToast('CSV 파일을 불러왔습니다. [일괄 등록하기]를 눌러주세요.', 'info');
+      };
+      reader.readAsText(file, 'UTF-8');
+      event.target.value = '';
+    };
+
+    // Full RFC-4180 style CSV/TSV parser that preserves newlines inside double-quoted cells
+    function parseCSVRecords(rawText) {
+      const text = String(rawText ?? '').replace(/^\uFEFF/, '');
+      const records = [];
+      let row = [];
+      let current = '';
+      let inQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+
+        if (inQuotes) {
+          if (ch === '"') {
+            if (text[i + 1] === '"') {
+              current += '"';
+              i++;
+            } else {
+              inQuotes = false;
+            }
+          } else {
+            current += ch;
+          }
+          continue;
+        }
+
+        if (ch === '"' && current.trim() === '') {
+          inQuotes = true;
+          current = '';
+        } else if (ch === ',' || ch === '\t') {
+          row.push(current.trim());
+          current = '';
+        } else if (ch === '\r') {
+          if (text[i + 1] === '\n') i++;
+          row.push(current.trim());
+          if (row.some(cell => cell.length > 0)) {
+            records.push(row);
+          }
+          row = [];
+          current = '';
+        } else if (ch === '\n') {
+          row.push(current.trim());
+          if (row.some(cell => cell.length > 0)) {
+            records.push(row);
+          }
+          row = [];
+          current = '';
+        } else {
+          current += ch;
+        }
+      }
+
+      row.push(current.trim());
+      if (row.some(cell => cell.length > 0)) {
+        records.push(row);
+      }
+      return records;
+    }
+
+    function isCSVHeaderRow(cols) {
+      if (!cols || cols.length < 2) return false;
+      const norm = cols.map(c => c.trim().toLowerCase().replace(/\s+/g, ''));
+
+      // Exact match for this app's 5-column export header
+      if (norm[0] === '과목탭' && norm[1] === '박스단계' && (norm[3] === '앞면_문제' || norm[3] === '앞면')) {
+        return true;
+      }
+
+      const subjectHeaders = new Set(['과목', '과목명', '과목탭', '단원', '탭', 'subject', 'tab']);
+      const frontHeaders = new Set(['문제', '앞면', '질문', '앞면_문제', '앞면(문제)', 'front', 'question', 'q']);
+      const backHeaders = new Set(['정답', '해설', '뒷면', '정답해설', '정답/해설', '뒷면_정답해설', '뒷면(정답)', 'back', 'answer', 'a']);
+
+      if (cols.length >= 3 && subjectHeaders.has(norm[0]) && frontHeaders.has(norm[1]) && backHeaders.has(norm[2])) {
+        return true;
+      }
+      if (frontHeaders.has(norm[0]) && backHeaders.has(norm[1])) {
+        return true;
+      }
+      return false;
+    }
+
+    window.processBulkImport = async function() {
+      const rawText = document.getElementById('bulk-import-textarea').value.trim();
+      if (!rawText) {
+        showToast('등록할 내용을 입력하거나 CSV 파일을 선택하세요.', 'warning');
+        return;
+      }
+
+      const targetTabId = activeTabId === 'ALL' ? (tabs[0]?.id || 'tab_default') : activeTabId;
+      const records = parseCSVRecords(rawText);
+      const today = getTodayStr();
+      const baseTs = Date.now();
+
+      let startIdx = 0;
+      let hasExportHeader = false;
+      if (records.length > 0 && isCSVHeaderRow(records[0])) {
+        const firstNorm = records[0].map(c => c.trim().toLowerCase().replace(/\s+/g, ''));
+        hasExportHeader = firstNorm[0] === '과목탭' && firstNorm[1] === '박스단계';
+        startIdx = 1;
+      }
+
+      const itemsToCreate = [];
+      for (let i = startIdx; i < records.length; i++) {
+        const cols = records[i];
+        let front = '';
+        let back = '';
+
+        if (cols.length >= 5 && (/^Box\s*\d+/i.test(cols[1]) || hasExportHeader)) {
+          front = cols[3];
+          back = cols[4];
+        } else if (cols.length >= 3 && (tabs.some(t => t.name === cols[0]) || cols[0] === '미분류')) {
+          front = cols[1];
+          back = cols[2];
+        } else if (cols.length >= 2) {
+          front = cols[0];
+          back = cols[1];
+        }
+
+        if (front && back) {
+          const newId = 'card_' + baseTs + '_' + i + '_' + Math.random().toString(36).slice(2, 5);
+          itemsToCreate.push({
+            id: newId,
+            data: {
+              tabId: targetTabId,
+              front,
+              back,
+              box: 1,
+              nextReviewDate: today,
+              missedDate: null,
+              createdAt: baseTs + i
+            }
+          });
+        }
+      }
+
+      if (itemsToCreate.length === 0) {
+        showToast('등록할 수 있는 유효한 (문제, 정답) 행이 없습니다.', 'warning');
+        return;
+      }
+
+      if (isCloudSyncActive()) {
+        for (let i = 0; i < itemsToCreate.length; i += 450) {
+          const batch = writeBatch(db);
+          itemsToCreate.slice(i, i + 450).forEach(entry => {
+            batch.set(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'cards', entry.id), entry.data);
+          });
+          await batch.commit();
+        }
+      } else {
+        for (let i = itemsToCreate.length - 1; i >= 0; i--) {
+          cards.unshift({ id: itemsToCreate[i].id, ...itemsToCreate[i].data });
+        }
+        saveLocalUserData();
+      }
+
+      closeBulkImportModal();
+      renderAllUI();
+      showToast(`${itemsToCreate.length}장의 카드가 일괄 등록되었습니다!`, 'success');
+    };
+
+    // =========================================================================
+    // 12. NAVIGATION & FULL UI RENDERING
+    // =========================================================================
+    window.switchSubView = function(viewName) {
+      currentSubView = viewName;
+      const pipelineSection = document.getElementById('dashboard-pipeline-section');
+
+      if (pipelineSection) {
+        if (viewName === 'study') {
+          pipelineSection.classList.add('hidden', 'sm:block');
+        } else {
+          pipelineSection.classList.remove('hidden', 'sm:block');
+        }
+      }
+
+      ['add', 'study', 'list'].forEach(v => {
+        const viewEl = document.getElementById(`view-${v}`);
+        const btnEl = document.getElementById(`nav-btn-${v}`);
+        if (v === viewName) {
+          viewEl.classList.remove('hidden');
+          btnEl.className = 'py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-white text-indigo-600 shadow-sm transition flex items-center justify-center gap-1.5';
+        } else {
+          viewEl.classList.add('hidden');
+          btnEl.className = 'py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1.5';
+        }
+      });
+
+      if (viewName === 'list') renderCardList();
+      lucide.createIcons();
+    };
+
+    function renderAllUI() {
+      renderTabsBar();
+      updateDashboardStats();
+      renderCardList();
+      lucide.createIcons();
+    }
+
+    function renderTabsBar() {
+      const listEl = document.getElementById('custom-tabs-list');
+      const selectEl = document.getElementById('card-tab-select');
+      const today = getTodayStr();
+
+      const allDueCount = cards.filter(c => (c.box || 1) < 6 && c.nextReviewDate <= today).length;
+
+      let html = `
+        <button onclick="selectTab('ALL')" class="shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
+          activeTabId === 'ALL'
+            ? 'bg-slate-900 text-white shadow-sm'
+            : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80'
+        }">
+          <span>전체 보기</span>
+          ${allDueCount > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] leading-none ${activeTabId === 'ALL' ? 'bg-indigo-500 text-white' : 'bg-indigo-100 text-indigo-700'}">${allDueCount}</span>` : ''}
+        </button>
+      `;
+
+      let selectOptionsHtml = '';
+
+      tabs.forEach(tab => {
+        const tabDue = cards.filter(c => c.tabId === tab.id && (c.box || 1) < 6 && c.nextReviewDate <= today).length;
+        const isActive = activeTabId === tab.id;
+        html += `
+          <div class="shrink-0 inline-flex items-center rounded-xl transition ${
+            isActive
+              ? 'bg-indigo-600 text-white shadow-sm'
+              : 'bg-slate-100 text-slate-700 hover:bg-slate-200/80'
+          }">
+            <button onclick="selectTab('${tab.id}')" class="px-3 py-1.5 text-xs font-bold flex items-center gap-1.5">
+              <span>${escapeHTML(tab.name)}</span>
+              ${tabDue > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] leading-none ${isActive ? 'bg-white text-indigo-700' : 'bg-indigo-100 text-indigo-700'}">${tabDue}</span>` : ''}
+            </button>
+            ${isActive ? `
+              <div class="flex items-center pr-1.5 border-l border-indigo-400/50 pl-1 gap-0.5">
+                <button onclick="promptRenameTab('${tab.id}')" title="탭 이름 수정" class="p-1 rounded-lg hover:bg-indigo-500/70 text-indigo-100 hover:text-white transition">
+                  <i data-lucide="pencil" class="w-3 h-3"></i>
+                </button>
+                <button onclick="promptDeleteTab('${tab.id}')" title="탭 삭제" class="p-1 rounded-lg hover:bg-rose-500 text-indigo-100 hover:text-white transition">
+                  <i data-lucide="x" class="w-3 h-3"></i>
+                </button>
+              </div>
+            ` : ''}
+          </div>
+        `;
+
+        selectOptionsHtml += `<option value="${tab.id}">${escapeHTML(tab.name)}</option>`;
+      });
+
+      listEl.innerHTML = html;
+      const prevSelectVal = selectEl.value;
+      selectEl.innerHTML = selectOptionsHtml;
+      if (activeTabId !== 'ALL' && tabs.some(t => t.id === activeTabId)) {
+        selectEl.value = activeTabId;
+      } else if (prevSelectVal && tabs.some(t => t.id === prevSelectVal)) {
+        selectEl.value = prevSelectVal;
+      }
+
+      const headingEl = document.getElementById('active-tab-heading');
+      const totalBadgeEl = document.getElementById('active-tab-total-badge');
+      const editActionsEl = document.getElementById('tab-edit-actions');
+      const filteredCards = getFilteredCards();
+
+      totalBadgeEl.textContent = `총 ${filteredCards.length}장`;
+      if (activeTabId === 'ALL') {
+        headingEl.textContent = '전체 과목 통합';
+        editActionsEl.classList.add('hidden');
+        editActionsEl.classList.remove('flex');
+      } else {
+        const currentTab = tabs.find(t => t.id === activeTabId);
+        headingEl.textContent = currentTab ? currentTab.name : '선택된 탭';
+        editActionsEl.classList.remove('hidden');
+        editActionsEl.classList.add('flex');
+      }
+    }
+
+    function updateDashboardStats() {
+      const filtered = getFilteredCards();
+      const today = getTodayStr();
+      const gridEl = document.getElementById('leitner-boxes-grid');
+
+      gridEl.innerHTML = LEITNER_BOXES.map(b => {
+        const count = filtered.filter(c => (c.box || 1) === b.box).length;
+        const dueInBox = b.box < 6
+          ? filtered.filter(c => (c.box || 1) === b.box && c.nextReviewDate <= today).length
+          : 0;
+
+        return `
+          <div class="rounded-xl border p-2 text-center ${b.color} flex flex-col justify-between">
+            <div class="text-[10px] sm:text-[11px] font-bold opacity-80">Box ${b.box} · ${b.label}</div>
+            <div class="text-sm sm:text-lg font-extrabold my-0.5">${count}<span class="text-[11px] font-semibold ml-0.5">장</span></div>
+            <div class="text-[10px] font-semibold">
+              ${b.box === 6 ? '완전 암기' : (dueInBox > 0 ? `오늘 복습 ${dueInBox}` : '대기 중')}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const dueCount = getDueCardsForActiveTab().length;
+      document.getElementById('due-today-count').textContent = dueCount;
+      const startBtn = document.getElementById('start-study-btn');
+      const startBtnText = document.getElementById('start-study-btn-text');
+
+      if (dueCount > 0) {
+        startBtn.disabled = false;
+        startBtnText.textContent = `오늘의 복습 시작하기 (${dueCount}장)`;
+      } else {
+        startBtn.disabled = false;
+        startBtnText.textContent = '오늘 복습 완료 (복습 화면 열기)';
+      }
+    }
+
+    window.renderCardList = function() {
+      const container = document.getElementById('cards-list-container');
+      const today = getTodayStr();
+      const list = getVisibleListCards();
+
+      updateSelectionToolbarUI();
+
+      if (list.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200/80 p-8 text-center text-slate-400 text-sm">
+            표시할 암기 카드가 없습니다.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = list.map(c => {
+        const tabObj = tabs.find(t => t.id === c.tabId);
+        const boxMeta = LEITNER_BOXES.find(b => b.box === (c.box || 1)) || LEITNER_BOXES[0];
+        const isDue = (c.box || 1) < 6 && c.nextReviewDate <= today;
+        const isChecked = selectedCardIds.has(c.id);
+
+        return `
+          <div class="bg-white rounded-2xl border ${isChecked ? 'border-indigo-400 ring-1 ring-indigo-300' : 'border-slate-200/80'} p-4 shadow-sm transition">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleCardSelection('${c.id}', this.checked)" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer" title="A4 12등분 인쇄에 포함" />
+                <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-100 text-slate-700">${escapeHTML(tabObj ? tabObj.name : '미분류')}</span>
+                <span class="px-2 py-0.5 rounded-md text-[11px] font-bold border ${boxMeta.color}">Box ${c.box || 1} (${boxMeta.label})</span>
+                ${
+                  (c.box || 1) >= 6
+                    ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-100 text-emerald-800">완전 암기</span>`
+                    : isDue
+                      ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-indigo-600 text-white">오늘 복습 대상</span>`
+                      : `<span class="text-[11px] text-slate-400">다음 복습: ${c.nextReviewDate}</span>`
+                }
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button onclick="editCard('${c.id}')" title="수정" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition">
+                  <i data-lucide="pencil" class="w-4 h-4"></i>
+                </button>
+                <button onclick="deleteCard('${c.id}')" title="삭제" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+            <p class="text-sm font-bold text-slate-900 whitespace-pre-line mb-1.5">Q. ${escapeHTML(c.front)}</p>
+            <p class="text-xs sm:text-sm text-slate-600 whitespace-pre-line bg-slate-50 p-2.5 rounded-xl border border-slate-100">A. ${escapeHTML(c.back)}</p>
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    };
+
+    function escapeHTML(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
