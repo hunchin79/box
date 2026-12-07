@@ -638,6 +638,7 @@
                 <div class="flex items-center gap-1.5 flex-wrap">
                   <span id="study-card-tab-badge" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700">과목</span>
                   <span id="study-card-box-badge" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">Box 1 (1일 뒤)</span>
+                  <span id="study-card-from-box-badge" class="hidden px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-100 text-rose-700">상위 박스 오답</span>
                 </div>
                 <span id="study-card-retry-badge" class="hidden px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-100 text-amber-800 shrink-0">당일 재확인</span>
               </div>
@@ -870,6 +871,7 @@
     let isCardFlipped = false;
     let isPracticeAllMode = false;
     let practiceTabId = null;
+    let activeStudyBoxFilter = null; // null = all boxes, 1..6 = specific box
     let initialQueueTotal = 0;
     let completedInSessionCount = 0;
     let isGradingCard = false;
@@ -1515,6 +1517,9 @@
         box: 1,
         nextReviewDate: today,
         missedDate: null,
+        missedFromBox: null,
+        missedAt: null,
+        lastStudiedAt: null,
         createdAt: Date.now()
       });
 
@@ -1540,6 +1545,9 @@
             box: 1,
             nextReviewDate: today,
             missedDate: null,
+            missedFromBox: null,
+            missedAt: null,
+            lastStudiedAt: null,
             createdAt: Date.now()
           }
         ];
@@ -2361,6 +2369,9 @@ ${frontText}`;
           box: 1,
           nextReviewDate: today,
           missedDate: null,
+          missedFromBox: null,
+          missedAt: null,
+          lastStudiedAt: null,
           createdAt: baseTs + i
         }
       }));
@@ -2429,6 +2440,9 @@ ${frontText}`;
           box: 1,
           nextReviewDate: today,
           missedDate: null,
+          missedFromBox: null,
+          missedAt: null,
+          lastStudiedAt: null,
           createdAt: Date.now()
         };
 
@@ -2507,6 +2521,40 @@ ${frontText}`;
       return getFilteredCards().filter(c => (c.box || 1) < 6 && (c.nextReviewDate <= today));
     }
 
+    function getStudyPriorityTier(card) {
+      const box = card.box || 1;
+      // 1순위: Box 2~5(2·3·7·15·30일차)에서 틀려서 Box 1로 내려온 카드
+      if (box === 1 && (card.missedFromBox || 0) >= 2) return 0;
+      // 2순위: 기존/신규 Box 1 카드
+      if (box === 1) return 1;
+      // 3순위: Box 2~5 (및 자율 연습 시 Box 6)
+      return box;
+    }
+
+    function getCardStackTimestamp(card) {
+      // 종이 카드 묶음 순서: 가장 오래 대기한 카드가 맨 앞, 방금 공부/등록한 카드는 맨 뒤
+      return card.lastStudiedAt ?? card.missedAt ?? card.createdAt ?? 0;
+    }
+
+    function sortCardsForStudy(cardList) {
+      return [...cardList].sort((a, b) => {
+        const tierA = getStudyPriorityTier(a);
+        const tierB = getStudyPriorityTier(b);
+        if (tierA !== tierB) return tierA - tierB;
+
+        if (tierA >= 2) {
+          const dateA = a.nextReviewDate || '';
+          const dateB = b.nextReviewDate || '';
+          if (dateA !== dateB) return dateA.localeCompare(dateB);
+        }
+
+        const timeA = getCardStackTimestamp(a);
+        const timeB = getCardStackTimestamp(b);
+        if (timeA !== timeB) return timeA - timeB;
+        return (a.createdAt ?? 0) - (b.createdAt ?? 0);
+      });
+    }
+
     window.handleStudyNavClick = function() {
       if (isPracticeAllMode && studyQueue.length > 0 && practiceTabId === activeTabId) {
         switchSubView('study');
@@ -2519,11 +2567,12 @@ ${frontText}`;
     window.startStudySession = function(silentIfEmpty = false) {
       isPracticeAllMode = false;
       practiceTabId = null;
+      activeStudyBoxFilter = null;
       const today = getTodayStr();
       const dueCards = getDueCardsForActiveTab();
 
-      const normalDue = dueCards.filter(c => !isMissedOnDate(c, today));
-      const missedDue = dueCards.filter(c => isMissedOnDate(c, today));
+      const normalDue = sortCardsForStudy(dueCards.filter(c => !isMissedOnDate(c, today)));
+      const missedDue = sortCardsForStudy(dueCards.filter(c => isMissedOnDate(c, today)));
       studyQueue = [...normalDue, ...missedDue].map(c => ({ ...c }));
 
       initialQueueTotal = studyQueue.length;
@@ -2536,6 +2585,43 @@ ${frontText}`;
       }
     };
 
+    window.startBoxStudySession = function(targetBox) {
+      const today = getTodayStr();
+      const allInBox = getFilteredCards().filter(c => (c.box || 1) === targetBox);
+      if (allInBox.length === 0) {
+        showToast(`Box ${targetBox}에 등록된 카드가 없습니다.`, 'info');
+        return;
+      }
+
+      const dueInBox = targetBox < 6
+        ? allInBox.filter(c => c.nextReviewDate <= today)
+        : [];
+
+      if (dueInBox.length > 0) {
+        isPracticeAllMode = false;
+        practiceTabId = null;
+        activeStudyBoxFilter = targetBox;
+        const normalDue = sortCardsForStudy(dueInBox.filter(c => !isMissedOnDate(c, today)));
+        const missedDue = sortCardsForStudy(dueInBox.filter(c => isMissedOnDate(c, today)));
+        studyQueue = [...normalDue, ...missedDue].map(c => ({ ...c }));
+        initialQueueTotal = studyQueue.length;
+        completedInSessionCount = 0;
+        switchSubView('study');
+        renderCurrentStudyCard(false);
+        showToast(`Box ${targetBox} 집중 복습을 시작합니다 (${studyQueue.length}장).`, 'info');
+      } else {
+        isPracticeAllMode = true;
+        practiceTabId = activeTabId;
+        activeStudyBoxFilter = targetBox;
+        studyQueue = sortCardsForStudy(allInBox).map(c => ({ ...c }));
+        initialQueueTotal = studyQueue.length;
+        completedInSessionCount = 0;
+        switchSubView('study');
+        renderCurrentStudyCard(false);
+        showToast(`Box ${targetBox}의 오늘 예정 카드가 없어 Box ${targetBox} 자율 연습을 시작합니다 (${studyQueue.length}장).`, 'info');
+      }
+    };
+
     window.startPracticeAllMode = function() {
       const filtered = getFilteredCards();
       if (filtered.length === 0) {
@@ -2544,7 +2630,8 @@ ${frontText}`;
       }
       isPracticeAllMode = true;
       practiceTabId = activeTabId;
-      studyQueue = filtered.map(c => ({ ...c }));
+      activeStudyBoxFilter = null;
+      studyQueue = sortCardsForStudy(filtered).map(c => ({ ...c }));
       initialQueueTotal = studyQueue.length;
       completedInSessionCount = 0;
       switchSubView('study');
@@ -2618,9 +2705,9 @@ ${frontText}`;
       const boxMeta = LEITNER_BOXES.find(b => b.box === (currentCard.box || 1)) || LEITNER_BOXES[0];
       const missedTodayFlag = isMissedOnDate(currentCard, today);
 
-      document.getElementById('study-session-label').textContent = isPracticeAllMode
-        ? '전체 자율 연습 모드'
-        : '오늘의 라이트너 복습';
+      document.getElementById('study-session-label').textContent = activeStudyBoxFilter
+        ? (isPracticeAllMode ? `Box ${activeStudyBoxFilter} 자율 연습` : `Box ${activeStudyBoxFilter} 집중 복습`)
+        : (isPracticeAllMode ? '전체 자율 연습 모드' : '오늘의 라이트너 복습');
       document.getElementById('study-progress-text').textContent = `남은 카드: ${studyQueue.length}장`;
 
       const totalDenominator = Math.max(initialQueueTotal, completedInSessionCount + studyQueue.length);
@@ -2629,6 +2716,16 @@ ${frontText}`;
 
       document.getElementById('study-card-tab-badge').textContent = tabObj ? tabObj.name : '미분류';
       document.getElementById('study-card-box-badge').textContent = `Box ${currentCard.box || 1} (${boxMeta.label})`;
+
+      const fromBoxBadge = document.getElementById('study-card-from-box-badge');
+      if (fromBoxBadge) {
+        if ((currentCard.box || 1) === 1 && (currentCard.missedFromBox || 0) >= 2) {
+          fromBoxBadge.textContent = `Box ${currentCard.missedFromBox} 오답`;
+          fromBoxBadge.classList.remove('hidden');
+        } else {
+          fromBoxBadge.classList.add('hidden');
+        }
+      }
 
       const retryBadge = document.getElementById('study-card-retry-badge');
       const passSubtext = document.getElementById('pass-btn-subtext');
@@ -2685,13 +2782,16 @@ ${frontText}`;
 
       try {
         const card = studyQueue.shift();
+        const now = Date.now();
 
         if (isPracticeAllMode) {
+          const practiceFields = { lastStudiedAt: now };
           if (!isRemembered) {
-            studyQueue.push(card);
+            studyQueue.push({ ...card, ...practiceFields });
           } else {
             completedInSessionCount++;
           }
+          await persistCardProgress(card.id, practiceFields);
           renderCurrentStudyCard(true);
           return;
         }
@@ -2708,6 +2808,9 @@ ${frontText}`;
               box: 1,
               nextReviewDate: tomorrow,
               missedDate: null,
+              missedFromBox: (card.missedFromBox || 0) >= 2 ? card.missedFromBox : null,
+              missedAt: card.missedAt || null,
+              lastStudiedAt: now,
               missedToday: false
             };
             showToast('오늘 재확인 완료! 내일 Box 1(1일차)부터 다시 시작합니다.', 'success');
@@ -2722,6 +2825,9 @@ ${frontText}`;
               box: nextBox,
               nextReviewDate: nextDate,
               missedDate: null,
+              missedFromBox: null,
+              missedAt: null,
+              lastStudiedAt: now,
               missedToday: false
             };
 
@@ -2734,10 +2840,15 @@ ${frontText}`;
 
           await persistCardProgress(card.id, updatedFields);
         } else {
+          const currentBox = card.box || 1;
+          const originBox = currentBox >= 2 ? currentBox : (card.missedFromBox || null);
           const updatedFields = {
             box: 1,
             nextReviewDate: today,
             missedDate: today,
+            missedFromBox: originBox,
+            missedAt: card.missedAt || now,
+            lastStudiedAt: now,
             missedToday: false
           };
           const updatedCard = {
@@ -3335,6 +3446,9 @@ ${frontText}`;
               box: 1,
               nextReviewDate: today,
               missedDate: null,
+              missedFromBox: null,
+              missedAt: null,
+              lastStudiedAt: null,
               createdAt: baseTs + i
             }
           });
@@ -3492,13 +3606,13 @@ ${frontText}`;
           : 0;
 
         return `
-          <div class="rounded-xl border p-2 text-center ${b.color} flex flex-col justify-between">
+          <button type="button" onclick="startBoxStudySession(${b.box})" title="클릭해서 Box ${b.box}만 집중 학습" class="rounded-xl border p-2 text-center ${b.color} flex flex-col justify-between hover:brightness-95 active:scale-[0.98] transition cursor-pointer">
             <div class="text-[10px] sm:text-[11px] font-bold opacity-80">Box ${b.box} · ${b.label}</div>
             <div class="text-sm sm:text-lg font-extrabold my-0.5">${count}<span class="text-[11px] font-semibold ml-0.5">장</span></div>
             <div class="text-[10px] font-semibold">
               ${b.box === 6 ? '완전 암기' : (dueInBox > 0 ? `오늘 복습 ${dueInBox}` : '대기 중')}
             </div>
-          </div>
+          </button>
         `;
       }).join('');
 
